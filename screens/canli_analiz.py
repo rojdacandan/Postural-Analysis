@@ -1,0 +1,390 @@
+"""
+Postur Analizi - Canli Analiz Ekrani
+Kamera goruntusu ve gercek zamanli postur metrikleri burada gosterilir.
+"""
+import tkinter as tk
+from tkinter import messagebox
+import cv2
+from PIL import Image, ImageTk
+
+from assets.styles import (
+    BG_KOYU, RENK_METIN, BG_KART, BG_PANEL,
+    RENK_MAVI, RENK_YESIL, RENK_TURUNCU, RENK_KIRMIZI,
+    UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER
+)
+from core.pose_detector import PoseAlgilayici
+from core.angle_calculator import tum_metrikleri_hesapla
+from core.alert_system import tum_uyarilari_al
+from database.db_manager import (
+    hasta_getir, hasta_listele, seans_ekle, olcum_ekle, hasta_ekle
+)
+
+
+class CanliAnalizEkrani(tk.Frame):
+    def __init__(self, parent, ekran_goster, hasta_id=None, seans_id=None, **kwargs):
+        super().__init__(parent, bg=BG_KOYU, **kwargs)
+        self.ekran_goster = ekran_goster
+        self.hasta_id = hasta_id
+        self.seans_id = seans_id
+
+        # Hasta boy bilgisi (varsayilan 170.0 cm)
+        self.boy_cm = 170.0
+        if self.hasta_id:
+            h = hasta_getir(self.hasta_id)
+            if h and h["boy_cm"]:
+                self.boy_cm = float(h["boy_cm"])
+
+        self.secili_yon = "on"  # 'on' veya 'yan'
+        self.son_uyarilar = []
+        self._calisiyor = False
+        self.cap = None
+        self.algilayici = None
+        self._frame_sayaci = 0
+        self.kamera_yukseklik_cm = 100.0  # B-10: varsayilan 100 cm, seans kaydinda guncellenir
+
+        self._arayuz_olustur()
+        self._kamera_baslat()
+
+    def _arayuz_olustur(self):
+        # ── Ust Bar ──────────────────────────────────────────────────────────
+        ust = tk.Frame(self, bg=BG_KART, height=52)
+        ust.pack(fill="x")
+
+        geri_btn = tk.Button(
+            ust,
+            text="← Geri",
+            font=("Segoe UI", 11, "bold"),
+            fg=RENK_METIN,
+            bg=BG_KART,
+            activebackground="#334155",
+            activeforeground=RENK_METIN,
+            relief="flat",
+            padx=16,
+            pady=10,
+            cursor="hand2",
+            command=self._geri_don,
+        )
+        geri_btn.pack(side="left")
+
+        baslik = tk.Label(
+            ust,
+            text="Canlı Postür Analizi",
+            font=("Segoe UI", 14, "bold"),
+            fg=RENK_METIN,
+            bg=BG_KART,
+        )
+        baslik.pack(side="left", padx=16)
+
+        # Yon Secim Butonlari (G-04 Entegrasyonu)
+        yon_cerceve = tk.Frame(ust, bg=BG_KART)
+        yon_cerceve.pack(side="right", padx=20)
+
+        tk.Label(
+            yon_cerceve,
+            text="Görünüm:",
+            font=("Segoe UI", 10),
+            fg="#94A3B8",
+            bg=BG_KART
+        ).pack(side="left", padx=(0, 8))
+
+        self.btn_on = tk.Button(
+            yon_cerceve,
+            text="Ön Görünüm",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_METIN,
+            bg="#2563EB",
+            relief="flat",
+            padx=12,
+            pady=4,
+            cursor="hand2",
+            command=lambda: self._yon_degistir("on")
+        )
+        self.btn_on.pack(side="left", padx=2)
+
+        self.btn_yan = tk.Button(
+            yon_cerceve,
+            text="Yan Görünüm",
+            font=("Segoe UI", 10, "bold"),
+            fg="#94A3B8",
+            bg="#334155",
+            relief="flat",
+            padx=12,
+            pady=4,
+            cursor="hand2",
+            command=lambda: self._yon_degistir("yan")
+        )
+        self.btn_yan.pack(side="left", padx=2)
+
+        # ── Ana Govde ────────────────────────────────────────────────────────
+        govde = tk.Frame(self, bg=BG_KOYU)
+        govde.pack(fill="both", expand=True, padx=16, pady=12)
+
+        # Sol: Kamera ve Durum Alani
+        sol_alan = tk.Frame(govde, bg=BG_KOYU)
+        sol_alan.pack(side="left", fill="both", expand=True)
+
+        # Kamera Cercevesi
+        self.kamera_cerceve = tk.Frame(sol_alan, bg="#050508", width=720, height=540)
+        self.kamera_cerceve.pack(fill="both", expand=True)
+        self.kamera_cerceve.pack_propagate(False)
+
+        self.kamera_etiket = tk.Label(
+            self.kamera_cerceve,
+            text="Kamera başlatılıyor...\nLütfen bekleyin.",
+            fg="#94A3B8",
+            bg="#050508",
+            font=("Segoe UI", 12),
+        )
+        self.kamera_etiket.pack(expand=True)
+
+        # Durum Cubugu (Hareketsizlik ve Uyari)
+        self.durum_etiket = tk.Label(
+            sol_alan,
+            text="Pose Algılayıcı Başlatılıyor...",
+            font=("Segoe UI", 11, "bold"),
+            fg="#94A3B8",
+            bg="#111827",
+            pady=8
+        )
+        self.durum_etiket.pack(fill="x", pady=(8, 0))
+
+        # Sag: Canli Metrik Paneli
+        sag_panel = tk.Frame(govde, bg=BG_PANEL, width=320)
+        sag_panel.pack(side="right", fill="y", padx=(16, 0))
+        sag_panel.pack_propagate(False)
+
+        tk.Label(
+            sag_panel,
+            text="Anlık Ölçüm Değerleri",
+            font=("Segoe UI", 12, "bold"),
+            fg=RENK_METIN,
+            bg=BG_PANEL,
+        ).pack(pady=(16, 4))
+
+        self.yon_bilgi_etiket = tk.Label(
+            sag_panel,
+            text="Ön Görünüm Ölçümleri (Simetri)",
+            font=("Segoe UI", 9),
+            fg="#94A3B8",
+            bg=BG_PANEL,
+        )
+        self.yon_bilgi_etiket.pack(pady=(0, 12))
+
+        # Metriklerin listelenecegi kaydirilabilir/esnek cerceve
+        self.metrik_kart_kapsayici = tk.Frame(sag_panel, bg=BG_PANEL)
+        self.metrik_kart_kapsayici.pack(fill="both", expand=True, padx=12)
+
+        # Rapor Kaydet Butonu
+        rapor_btn = tk.Button(
+            sag_panel,
+            text="💾  Ölçümü Raporla & Kaydet",
+            font=("Segoe UI", 11, "bold"),
+            fg=RENK_METIN,
+            bg="#16A34A",
+            activebackground="#15803D",
+            activeforeground=RENK_METIN,
+            relief="flat",
+            padx=12,
+            pady=10,
+            cursor="hand2",
+            command=self._raporu_kaydet,
+        )
+        rapor_btn.pack(pady=16, padx=12, fill="x")
+
+    def _yon_degistir(self, yeni_yon):
+        self.secili_yon = yeni_yon
+        if yeni_yon == "on":
+            self.btn_on.config(bg="#2563EB", fg=RENK_METIN)
+            self.btn_yan.config(bg="#334155", fg="#94A3B8")
+            self.yon_bilgi_etiket.config(text="Ön Görünüm Ölçümleri (Omuz/Kalça/Omurga)")
+        else:
+            self.btn_on.config(bg="#334155", fg="#94A3B8")
+            self.btn_yan.config(bg="#2563EB", fg=RENK_METIN)
+            self.yon_bilgi_etiket.config(text="Yan Görünüm Ölçümleri (CVA/Baş/Diz)")
+
+    def _kamera_baslat(self):
+        try:
+            self.algilayici = PoseAlgilayici()
+            # Windows'ta hizli acilmasi icin DirectShow dene
+            self.cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+            if not self.cap.isOpened():
+                self.cap = cv2.VideoCapture(0)
+
+            if not self.cap.isOpened():
+                self.kamera_etiket.config(
+                    text="HATA: Kamera bulunamadı veya açılamadı!\n"
+                         "Lütfen kameranızın başka bir program tarafından\n"
+                         "kullanılmadığından emin olun."
+                )
+                return
+
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            self._calisiyor = True
+            self._kare_dongusu()
+        except Exception as e:
+            self.kamera_etiket.config(text=f"Kamera Başlatma Hatası:\n{e}")
+
+    def _kare_dongusu(self):
+        if not self._calisiyor or not self.cap or not self.cap.isOpened():
+            return
+
+        ret, frame = self.cap.read()
+        if ret:
+            self._frame_sayaci += 1
+
+            # Pose tespiti
+            bulundu = self.algilayici.isle(frame)
+            cizili_frame = self.algilayici.gorsel_ciz(frame)
+
+            # Tkinter etiket boyutuna gore olcekle
+            w = max(self.kamera_cerceve.winfo_width(), 640)
+            h = max(self.kamera_cerceve.winfo_height(), 480)
+            cizili_frame = cv2.resize(cizili_frame, (w, h))
+
+            # BGR -> RGB cevirimi ve PhotoImage
+            rgb = cv2.cvtColor(cizili_frame, cv2.COLOR_BGR2RGB)
+            img = Image.fromarray(rgb)
+            img_tk = ImageTk.PhotoImage(image=img)
+            self.kamera_etiket.config(image=img_tk, text="")
+            self.kamera_etiket.image = img_tk
+
+            # Durum ve Metrik hesaplama (her 3 frame'de bir)
+            if self._frame_sayaci % 3 == 0:
+                if bulundu:
+                    hareketsiz = self.algilayici.hareketsiz_mi()
+                    if hareketsiz:
+                        self.durum_etiket.config(
+                            text="✓ HAREKETSİZ (Ölçüme Uygun)",
+                            fg="#22C55E",
+                            bg="#064E3B"
+                        )
+                    else:
+                        self.durum_etiket.config(
+                            text="⚠ Hareket Algılandı — Lütfen sabit durun...",
+                            fg="#F59E0B",
+                            bg="#78350F"
+                        )
+
+                    # Metrikleri hesapla (G-03 kalibrasyon, G-04 yon filtreli, B-10 kamera yuksekligi)
+                    metrikler = tum_metrikleri_hesapla(
+                        self.algilayici,
+                        boy_cm=self.boy_cm,
+                        yon=self.secili_yon,
+                        kamera_yukseklik_cm=self.kamera_yukseklik_cm
+                    )
+                    self.son_uyarilar = tum_uyarilari_al(metrikler)
+                    self._metrik_paneli_guncelle(self.son_uyarilar)
+                else:
+                    self.durum_etiket.config(
+                        text="Poz Algılanamadı — Lütfen tam vücut görünecek şekilde durun",
+                        fg="#EF4444",
+                        bg="#7F1D1D"
+                    )
+
+        # Bir sonraki frame
+        self.after(25, self._kare_dongusu)
+
+    def _metrik_paneli_guncelle(self, uyarilar):
+        for w in self.metrik_kart_kapsayici.winfo_children():
+            w.destroy()
+
+        if not uyarilar:
+            tk.Label(
+                self.metrik_kart_kapsayici,
+                text="Bu görünüm için henüz\nölçüm hesaplanamadı.",
+                font=("Segoe UI", 10),
+                fg="#94A3B8",
+                bg=BG_PANEL,
+            ).pack(pady=20)
+            return
+
+        for u in uyarilar:
+            kart = tk.Frame(self.metrik_kart_kapsayici, bg=BG_KART, pady=6, padx=8)
+            kart.pack(fill="x", pady=4)
+
+            # Ust satir: Ad ve ikon
+            ust_satir = tk.Frame(kart, bg=BG_KART)
+            ust_satir.pack(fill="x")
+
+            tk.Label(
+                ust_satir,
+                text=u["tam_ad"],
+                font=("Segoe UI", 10, "bold"),
+                fg=RENK_METIN,
+                bg=BG_KART,
+            ).pack(side="left")
+
+            tk.Label(
+                ust_satir,
+                text=f"{u['ikon']} {u['etiket']}",
+                font=("Segoe UI", 9, "bold"),
+                fg=u["renk"],
+                bg=BG_KART,
+            ).pack(side="right")
+
+            # Deger ve kisa yorum
+            deger_metin = f"{u['deger']} {u['birim']}  —  {u['kisa']}"
+            tk.Label(
+                kart,
+                text=deger_metin,
+                font=("Segoe UI", 9),
+                fg="#CBD5E1",
+                bg=BG_KART,
+            ).pack(anchor="w", pady=(2, 0))
+
+    def _raporu_kaydet(self):
+        if not self.son_uyarilar:
+            messagebox.showwarning(
+                "Uyarı",
+                "Henüz geçerli bir ölçüm alınamadı.\n"
+                "Lütfen vücudunuz tam görünecek şekilde sabit durun."
+            )
+            return
+
+        # Hasta ID yoksa varsayilan bir hasta bul veya olustur
+        if not self.hasta_id:
+            hastalar = hasta_listele()
+            if hastalar:
+                self.hasta_id = hastalar[0]["id"]
+            else:
+                self.hasta_id = hasta_ekle("Genel Hasta", 30, "Belirtilmedi", 170.0)
+
+        # Yeni seans olustur
+        seans_id = seans_ekle(self.hasta_id)
+        for u in self.son_uyarilar:
+            olcum_ekle(
+                seans_id=seans_id,
+                yon=self.secili_yon,
+                metrik=u["metrik"],
+                deger=u["deger"],
+                birim=u["birim"],
+                uyari_seviyesi=u["seviye"]
+            )
+
+        messagebox.showinfo("Başarılı", "Ölçüm başarıyla kaydedildi! Rapor ekranına geçiliyor.")
+        self._durdur()
+        self.ekran_goster("rapor", seans_id=seans_id)
+
+    def _durdur(self):
+        self._calisiyor = False
+        if self.cap:
+            try:
+                self.cap.release()
+            except Exception:
+                pass
+            self.cap = None
+        if self.algilayici:
+            try:
+                self.algilayici.kapat()
+            except Exception:
+                pass
+            self.algilayici = None
+
+    def _geri_don(self):
+        self._durdur()
+        self.ekran_goster("ana")
+
+    def _on_destroy(self, event):
+        if event.widget == self:
+            self._durdur()

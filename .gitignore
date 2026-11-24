@@ -1,0 +1,25 @@
+# Python cache ve derleme dosyalari
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Sanal ortamlar
+.venv/
+venv/
+env/
+
+# Veritabani ve hasta verileri (KVKK / Danisman onerisi O-08)
+*.db
+*.sqlite
+*.sqlite3
+database/postur.db
+
+# Seans dosyalari
+seanslar/*
+!seanslar/.gitkeep
+
+# IDE ve isletim sistemi dosyalari
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

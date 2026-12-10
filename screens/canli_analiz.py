@@ -35,6 +35,14 @@ class CanliAnalizEkrani(tk.Frame):
                 self.boy_cm = float(h["boy_cm"])
 
         self.secili_yon = "on"  # 'on' veya 'yan'
+        self.dondurme_adimlari = [
+            (None, "Yatay (Normal)"),
+            (cv2.ROTATE_90_CLOCKWISE, "Dikey (90° Sağ)"),
+            (cv2.ROTATE_90_COUNTERCLOCKWISE, "Dikey (90° Sol)"),
+        ]
+        self.dondurme_indeksi = 0
+        self.genis_aci_4_3 = True   # 4:3 mod bircok Logitech kamerada ust-alt kirpmayi kaldirir
+        self._metrik_gecmis = {}    # Anlik titremeyi yumusatmak icin son 5 olcum
         self.son_uyarilar = []
         self._calisiyor = False
         self.cap = None
@@ -114,6 +122,39 @@ class CanliAnalizEkrani(tk.Frame):
             command=lambda: self._yon_degistir("yan")
         )
         self.btn_yan.pack(side="left", padx=2)
+
+        # Dikey / Yatay Kamera Dondurme Butonu (dar alanlarda tam boy icin)
+        self.btn_dondur = tk.Button(
+            yon_cerceve,
+            text="↻ Yatay (Normal)",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_METIN,
+            bg="#475569",
+            activebackground="#64748B",
+            activeforeground=RENK_METIN,
+            relief="flat",
+            padx=12,
+            pady=4,
+            cursor="hand2",
+            command=self._dondurme_degistir
+        )
+        self.btn_dondur.pack(side="left", padx=(14, 0))
+
+        self.btn_oran = tk.Button(
+            yon_cerceve,
+            text="📐 4:3 Tam Açı",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_METIN,
+            bg="#0D9488",
+            activebackground="#0F766E",
+            activeforeground=RENK_METIN,
+            relief="flat",
+            padx=10,
+            pady=4,
+            cursor="hand2",
+            command=self._oran_degistir
+        )
+        self.btn_oran.pack(side="left", padx=(6, 0))
 
         # ── Ana Govde ────────────────────────────────────────────────────────
         govde = tk.Frame(self, bg=BG_KOYU)
@@ -201,6 +242,47 @@ class CanliAnalizEkrani(tk.Frame):
             self.btn_on.config(bg="#334155", fg="#94A3B8")
             self.btn_yan.config(bg="#2563EB", fg=RENK_METIN)
             self.yon_bilgi_etiket.config(text="Yan Görünüm Ölçümleri (CVA/Baş/Diz)")
+        self._metrik_gecmis.clear()
+
+    def _dondurme_degistir(self):
+        self.dondurme_indeksi = (self.dondurme_indeksi + 1) % len(self.dondurme_adimlari)
+        kod, etiket = self.dondurme_adimlari[self.dondurme_indeksi]
+        aktif_renk = "#0D9488" if kod is not None else "#475569"
+        self.btn_dondur.config(text=f"↻ {etiket}", bg=aktif_renk)
+        # Kamera yonu degistigi icin onceki hareket gecmisini sifirla
+        if self.algilayici:
+            self.algilayici._gecmis.clear()
+        self._metrik_gecmis.clear()
+
+    def _cozunurluk_uygula(self):
+        if not self.cap or not self.cap.isOpened():
+            return
+        if self.genis_aci_4_3:
+            # 4:3 tam sensor yuksekligi (Logitech C270/C310/C920 ust-alt kirpmayi onler)
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 960)
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            gw = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            gh = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            # Kamera 960x720 kabul etmezse 640x480'e dus
+            if gw == 0 or gh == 0 or abs((gw / gh) - (4 / 3)) > 0.1:
+                self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                gw = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+                gh = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            self.btn_oran.config(text=f"📐 4:3 ({gw}x{gh})", bg="#0D9488")
+        else:
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            gw = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            gh = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            self.btn_oran.config(text=f"📐 16:9 ({gw}x{gh})", bg="#475569")
+
+    def _oran_degistir(self):
+        self.genis_aci_4_3 = not self.genis_aci_4_3
+        self._cozunurluk_uygula()
+        if self.algilayici:
+            self.algilayici._gecmis.clear()
+        self._metrik_gecmis.clear()
 
     def _kamera_baslat(self):
         try:
@@ -218,8 +300,7 @@ class CanliAnalizEkrani(tk.Frame):
                 )
                 return
 
-            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            self._cozunurluk_uygula()
             self._calisiyor = True
             self._kare_dongusu()
         except Exception as e:
@@ -233,14 +314,23 @@ class CanliAnalizEkrani(tk.Frame):
         if ret:
             self._frame_sayaci += 1
 
+            # Dikey mod seciliyse MediaPipe oncesi dondur (iskelet dikey algilansin)
+            dondurme_kodu, _ = self.dondurme_adimlari[self.dondurme_indeksi]
+            if dondurme_kodu is not None:
+                frame = cv2.rotate(frame, dondurme_kodu)
+
             # Pose tespiti
             bulundu = self.algilayici.isle(frame)
             cizili_frame = self.algilayici.gorsel_ciz(frame)
 
-            # Tkinter etiket boyutuna gore olcekle
-            w = max(self.kamera_cerceve.winfo_width(), 640)
-            h = max(self.kamera_cerceve.winfo_height(), 480)
-            cizili_frame = cv2.resize(cizili_frame, (w, h))
+            # En-boy oranini koruyarak cerceveye sigdir (dikeyde basik gorunmesin)
+            alan_w = max(self.kamera_cerceve.winfo_width(), 640)
+            alan_h = max(self.kamera_cerceve.winfo_height(), 480)
+            fh, fw = cizili_frame.shape[:2]
+            olcek = min(alan_w / fw, alan_h / fh)
+            yeni_w = max(1, int(fw * olcek))
+            yeni_h = max(1, int(fh * olcek))
+            cizili_frame = cv2.resize(cizili_frame, (yeni_w, yeni_h))
 
             # BGR -> RGB cevirimi ve PhotoImage
             rgb = cv2.cvtColor(cizili_frame, cv2.COLOR_BGR2RGB)
@@ -273,7 +363,16 @@ class CanliAnalizEkrani(tk.Frame):
                         yon=self.secili_yon,
                         kamera_yukseklik_cm=self.kamera_yukseklik_cm
                     )
-                    self.son_uyarilar = tum_uyarilari_al(metrikler)
+                    # Anlik MediaPipe titresimini azaltmak icin son 5 olcumun ortalamasi
+                    yumusak_metrikler = {}
+                    for k, v in metrikler.items():
+                        gecmis = self._metrik_gecmis.setdefault(k, [])
+                        gecmis.append(v)
+                        if len(gecmis) > 5:
+                            gecmis.pop(0)
+                        yumusak_metrikler[k] = round(sum(gecmis) / len(gecmis), 2)
+
+                    self.son_uyarilar = tum_uyarilari_al(yumusak_metrikler)
                     self._metrik_paneli_guncelle(self.son_uyarilar)
                 else:
                     self.durum_etiket.config(

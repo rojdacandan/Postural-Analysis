@@ -104,17 +104,16 @@ def diz_acisi_hesapla(kalca, diz, ayak_bilegi):
     return uc_nokta_aci(kalca, diz, ayak_bilegi)
 
 
-def bas_one_egim_hesapla(kulak, omuz, piksel_cm):
+def bas_one_egim_hesapla(kulak, omuz, piksel_cm, bakis_yonu=1):
     """
     Basin one egimini hesaplar (kulak ile omuzun yatay mesafesi).
     Normal: abs(deger) < 2.5 cm
-    Pozitif: kulak omuzun onunde (one egim)
-    Negatif: kulak omuzun arkasindan (geri egim - nadir)
-    abs() KULLANILMAZ — yon bilgisi korunur (G-06).
+    bakis_yonu: +1 (kisi saga bakiyorsa) veya -1 (kisi sola bakiyorsa)
+    Pozitif: bas one egik, Negatif: bas arkada (yon bilgisi korunur, G-06).
     """
     if kulak is None or omuz is None:
         return None
-    fark_piksel = kulak[0] - omuz[0]   # abs() yok: isaret korunur
+    fark_piksel = (kulak[0] - omuz[0]) * bakis_yonu   # abs() yok: isaret korunur
     fark_cm = fark_piksel / piksel_cm
     return round(fark_cm, 2)
 
@@ -151,16 +150,15 @@ def tum_metrikleri_hesapla(algilayici, boy_cm=170.0, yon="on", kamera_yukseklik_
     yon                 : 'on' -> omuz/kalca/omurga sapmalari
                           'yan' -> CVA, bas one egim, diz acisi
     kamera_yukseklik_cm : Kameranin yerden yuksekligi (cm). Kalibrasyon
-                          duzeltmesinde kullanilir. Kamera omuz hizasindaysa
-                          (~120 cm) daha dogru sonuc verir (B-10 duzeltmesi).
+                          duzeltmesinde kullanilir (B-10 duzeltmesi).
 
     Kalibrasyon (G-03):
       Sabit piksel_cm=5.0 yerine, omuz ortasi ile kalca ortasi
-      arasindaki piksel mesafesi kullanilir. Bu mesafe insan govdesinin
-      yaklasik %52'sine karsilik gelir (anatomi referansi: Drillis & Contini 1966).
+      arasindaki piksel mesafesi kullanilir. Omuz (akromiyon) ile kalca
+      arasi mesafe insan boyunun yaklasik %29'una karsilik gelir
+      (Drillis & Contini 1966: 0.818 - 0.530 = 0.288).
       MediaPipe'da ayri bir 'boyun' landmark'i yoktur; bu yuzden
-      omuz ortasi en guveniilir ust referans noktasidir.
-      Kamera yuksekligine gore perspektif duzeltmesi de uygulanir.
+      omuz noktasi en guvenilir ust referans noktasidir.
 
     Sozluk olarak doner: {metrik_adi: deger}
     """
@@ -170,31 +168,30 @@ def tum_metrikleri_hesapla(algilayici, boy_cm=170.0, yon="on", kamera_yukseklik_
         return algilayici.landmark_al(idx)
 
     # ── Kalibrasyon (G-03) ────────────────────────────────────────────────────
-    # Govde piksel yuksekligini omuz ortasi -> kalca ortasi mesafesinden hesapla
+    # Govde piksel yuksekligini omuz -> kalca mesafesinden hesapla
     omuz_sol_lm  = lm(PA.OMUZ_SOL)
     omuz_sag_lm  = lm(PA.OMUZ_SAG)
     kalca_sol_lm = lm(PA.KALCA_SOL)
     kalca_sag_lm = lm(PA.KALCA_SAG)
 
-    piksel_cm = 5.0  # Yedek deger (landmark gorunmuyorsa)
+    govde_piksel = None
     if all(x is not None for x in [omuz_sol_lm, omuz_sag_lm, kalca_sol_lm, kalca_sag_lm]):
         omuz_orta_y  = (omuz_sol_lm[1]  + omuz_sag_lm[1])  / 2
         kalca_orta_y = (kalca_sol_lm[1] + kalca_sag_lm[1]) / 2
         govde_piksel = abs(kalca_orta_y - omuz_orta_y)
-        govde_cm     = boy_cm * 0.52   # govde ≈ boyun %52'si
+    elif omuz_sag_lm is not None and kalca_sag_lm is not None:
+        govde_piksel = abs(kalca_sag_lm[1] - omuz_sag_lm[1])
+    elif omuz_sol_lm is not None and kalca_sol_lm is not None:
+        govde_piksel = abs(kalca_sol_lm[1] - omuz_sol_lm[1])
 
-        # B-10: Kamera yuksekligine gore perspektif duzeltmesi
-        # Kamera omuz hizasindaysa (boy*0.8 cm) goruntu daha dogru olur.
-        # Sapma: kamera cok asagida veya yukardaysa govde pikseli kucuk gorunur.
-        # Duzeltme: boy * 0.8 / kamera_yukseklik_cm orani ile olceklenir.
-        omuz_yukseklik_tahmini = boy_cm * 0.80  # cm
-        perspektif_duzeltme = omuz_yukseklik_tahmini / max(kamera_yukseklik_cm, 1.0)
-        # Duzeltmeyi %30 ile sinirla — cok kucuk/buyuk kamera farkini yumusatir
-        perspektif_duzeltme = max(0.70, min(perspektif_duzeltme, 1.30))
-        govde_cm_duzeltilmis = govde_cm * perspektif_duzeltme
-
-        if govde_piksel > 0 and govde_cm_duzeltilmis > 0:
-            piksel_cm = govde_piksel / govde_cm_duzeltilmis
+    piksel_cm = 5.0  # Yedek deger (landmark gorunmuyorsa)
+    if govde_piksel is not None and govde_piksel > 0 and boy_cm > 0:
+        govde_cm = boy_cm * 0.29   # omuz-kalca arasi ≈ boyun %29'u
+        # B-10: Kamera omuz hizasindan (boy*0.80) farkliysa hafif kisalma duzeltmesi
+        yukseklik_farki = abs((boy_cm * 0.80) - kamera_yukseklik_cm)
+        perspektif_katsayi = max(0.85, 1.0 - (yukseklik_farki / 400.0))
+        govde_piksel_duzeltilmis = govde_piksel / perspektif_katsayi
+        piksel_cm = govde_piksel_duzeltilmis / govde_cm
 
     sonuclar = {}
 
@@ -205,36 +202,65 @@ def tum_metrikleri_hesapla(algilayici, boy_cm=170.0, yon="on", kamera_yukseklik_
 
     if yon in ("on", None):
         # Omuz sapma
-        omuz = omuz_sapma_hesapla(lm(PA.OMUZ_SOL), lm(PA.OMUZ_SAG), piksel_cm)
+        omuz = omuz_sapma_hesapla(omuz_sol_lm, omuz_sag_lm, piksel_cm)
         if omuz is not None:
             sonuclar["omuz_sapma"] = omuz
 
         # Kalca sapma
-        kalca_s = kalca_sapma_hesapla(lm(PA.KALCA_SOL), lm(PA.KALCA_SAG), piksel_cm)
+        kalca_s = kalca_sapma_hesapla(kalca_sol_lm, kalca_sag_lm, piksel_cm)
         if kalca_s is not None:
             sonuclar["kalca_sapma"] = kalca_s
 
         # Omurga sapma
         omurga = omurga_sapma_hesapla(
-            lm(PA.OMUZ_SOL), lm(PA.OMUZ_SAG),
-            lm(PA.KALCA_SOL), lm(PA.KALCA_SAG)
+            omuz_sol_lm, omuz_sag_lm,
+            kalca_sol_lm, kalca_sag_lm
         )
         if omurga is not None:
             sonuclar["omurga_sapma"] = omurga
 
     if yon in ("yan", None):
+        # Kameraya hangi taraf donukse (sag veya sol) otomatik onu sec
+        kulak_sag_lm = lm(PA.KULAK_SAG)
+        kulak_sol_lm = lm(PA.KULAK_SOL)
+
+        sag_skor = sum(p[2] for p in [kulak_sag_lm, omuz_sag_lm, kalca_sag_lm] if p is not None)
+        sol_skor = sum(p[2] for p in [kulak_sol_lm, omuz_sol_lm, kalca_sol_lm] if p is not None)
+
+        if sol_skor > sag_skor:
+            kulak_yan = kulak_sol_lm
+            omuz_yan  = omuz_sol_lm
+            kalca_yan = kalca_sol_lm
+            diz_yan   = lm(PA.DIZ_SOL)
+            ayak_yan  = lm(PA.AYAK_BILEGI_SOL)
+            varsayilan_bakis = -1
+        else:
+            kulak_yan = kulak_sag_lm
+            omuz_yan  = omuz_sag_lm
+            kalca_yan = kalca_sag_lm
+            diz_yan   = lm(PA.DIZ_SAG)
+            ayak_yan  = lm(PA.AYAK_BILEGI_SAG)
+            varsayilan_bakis = 1
+
+        # Bakis yonu: burun kulagin sagindaysa +1, solundaysa -1 (G-06)
+        burun_lm = lm(PA.BURUN)
+        if burun_lm is not None and kulak_yan is not None:
+            bakis_yonu = 1 if burun_lm[0] >= kulak_yan[0] else -1
+        else:
+            bakis_yonu = varsayilan_bakis
+
         # CVA
-        cva = cva_hesapla(lm(PA.KULAK_SAG), lm(PA.OMUZ_SAG))
+        cva = cva_hesapla(kulak_yan, omuz_yan)
         if cva is not None:
             sonuclar["CVA"] = cva
 
         # Bas one egim
-        bas = bas_one_egim_hesapla(lm(PA.KULAK_SAG), lm(PA.OMUZ_SAG), piksel_cm)
+        bas = bas_one_egim_hesapla(kulak_yan, omuz_yan, piksel_cm, bakis_yonu=bakis_yonu)
         if bas is not None:
             sonuclar["bas_one_egim"] = bas
 
-        # Diz acisi (sag diz)
-        diz = diz_acisi_hesapla(lm(PA.KALCA_SAG), lm(PA.DIZ_SAG), lm(PA.AYAK_BILEGI_SAG))
+        # Diz acisi
+        diz = diz_acisi_hesapla(kalca_yan, diz_yan, ayak_yan)
         if diz is not None:
             sonuclar["diz_acisi"] = diz
 
@@ -255,13 +281,16 @@ if __name__ == "__main__":
 
     piksel_cm = 5.2   # ornek kalibrasyon
 
-    cva   = cva_hesapla(kulak, omuz)
-    bas   = bas_one_egim_hesapla(kulak, omuz, piksel_cm)
-    dizac = diz_acisi_hesapla(kalca, diz, ayak)
+    cva        = cva_hesapla(kulak, omuz)
+    bas_one    = bas_one_egim_hesapla(kulak, omuz, piksel_cm)        # kulak omuzun onunde -> pozitif
+    kulak_geri = (360, 100)                                           # kulak omuzun arkasinda -> negatif
+    bas_geri   = bas_one_egim_hesapla(kulak_geri, omuz, piksel_cm)
+    dizac      = diz_acisi_hesapla(kalca, diz, ayak)
 
-    print(f"CVA            : {cva} derece  (Normal >= 50)")
-    print(f"Bas one egim   : {bas} cm      (Normal < 2.5 cm)")
-    print(f"Diz acisi      : {dizac} derece (Normal 168-180)")
+    print(f"CVA                 : {cva} derece  (Normal >= 50)")
+    print(f"Bas one egim (one)  : {bas_one} cm   (Pozitif = one egim)")
+    print(f"Bas one egim (geri) : {bas_geri} cm  (Negatif = geri kayma)")
+    print(f"Diz acisi           : {dizac} derece (Normal 168-180)")
 
     print("\nTam test icin: python core/pose_detector.py calistir")
     print("Aci hesaplayici hazir!")

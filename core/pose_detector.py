@@ -74,6 +74,9 @@ class PoseAlgilayici:
         lm = self.sonuc.pose_landmarks.landmark[idx]
         if lm.visibility < 0.4:
             return None
+        # Kadraj disinda tahmin edilen (uydurma) noktalari ele
+        if not (0.0 <= lm.x <= 1.0 and 0.0 <= lm.y <= 1.0):
+            return None
         x = int(lm.x * self.frame_w)
         y = int(lm.y * self.frame_h)
         return (x, y, lm.visibility)
@@ -104,11 +107,14 @@ class PoseAlgilayici:
             cx = self.frame_w // 2
             cv2.line(frame, (cx, 0), (cx, self.frame_h), (255, 220, 0), 1)
 
-        # Hedef noktalar (buyuk renkli daireler)
+        # Hedef noktalar (buyuk renkli daireler - gorunen her iki taraf)
         if noktalar:
             hedef_lm = [
-                self.KULAK_SAG, self.OMUZ_SAG,
-                self.KALCA_SAG, self.DIZ_SAG, self.AYAK_BILEGI_SAG
+                self.KULAK_SOL, self.KULAK_SAG,
+                self.OMUZ_SOL, self.OMUZ_SAG,
+                self.KALCA_SOL, self.KALCA_SAG,
+                self.DIZ_SOL, self.DIZ_SAG,
+                self.AYAK_BILEGI_SOL, self.AYAK_BILEGI_SAG
             ]
             for idx in hedef_lm:
                 nokta = self.landmark_al(idx)

@@ -8,8 +8,9 @@ import cv2
 from PIL import Image, ImageTk
 
 from assets.styles import (
-    BG_KOYU, RENK_METIN, BG_KART, BG_PANEL,
-    RENK_MAVI, RENK_YESIL, RENK_TURUNCU, RENK_KIRMIZI,
+    BG_KOYU, RENK_METIN, RENK_METIN_2, BG_KART, BG_PANEL,
+    RENK_MAVI, RENK_MAVI_KOY, RENK_VURGU, RENK_VURGU_KOY,
+    RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_YESIL, RENK_TURUNCU, RENK_KIRMIZI,
     UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER
 )
 from core.pose_detector import PoseAlgilayici
@@ -27,12 +28,16 @@ class CanliAnalizEkrani(tk.Frame):
         self.hasta_id = hasta_id
         self.seans_id = seans_id
 
-        # Hasta boy bilgisi (varsayilan 170.0 cm)
+        # Hasta adi ve boy bilgisi (varsayilan 170.0 cm)
+        self.hasta_ad = "Genel Hasta"
         self.boy_cm = 170.0
         if self.hasta_id:
             h = hasta_getir(self.hasta_id)
-            if h and h["boy_cm"]:
-                self.boy_cm = float(h["boy_cm"])
+            if h:
+                if h["ad_soyad"]:
+                    self.hasta_ad = h["ad_soyad"]
+                if h["boy_cm"]:
+                    self.boy_cm = float(h["boy_cm"])
 
         self.secili_yon = "on"  # 'on' veya 'yan'
         self.dondurme_adimlari = [
@@ -55,7 +60,10 @@ class CanliAnalizEkrani(tk.Frame):
 
     def _arayuz_olustur(self):
         # ── Ust Bar ──────────────────────────────────────────────────────────
-        ust = tk.Frame(self, bg=BG_KART, height=52)
+        ust = tk.Frame(
+            self, bg=BG_KART, height=52,
+            highlightbackground=RENK_CIZGI, highlightthickness=1
+        )
         ust.pack(fill="x")
 
         geri_btn = tk.Button(
@@ -64,7 +72,7 @@ class CanliAnalizEkrani(tk.Frame):
             font=("Segoe UI", 11, "bold"),
             fg=RENK_METIN,
             bg=BG_KART,
-            activebackground="#334155",
+            activebackground=RENK_PASIF,
             activeforeground=RENK_METIN,
             relief="flat",
             padx=16,
@@ -76,8 +84,8 @@ class CanliAnalizEkrani(tk.Frame):
 
         baslik = tk.Label(
             ust,
-            text="Canlı Postür Analizi",
-            font=("Segoe UI", 14, "bold"),
+            text=f"Canlı Analiz — {self.hasta_ad} ({int(self.boy_cm)} cm)",
+            font=("Segoe UI", 13, "bold"),
             fg=RENK_METIN,
             bg=BG_KART,
         )
@@ -91,7 +99,7 @@ class CanliAnalizEkrani(tk.Frame):
             yon_cerceve,
             text="Görünüm:",
             font=("Segoe UI", 10),
-            fg="#94A3B8",
+            fg=RENK_METIN_2,
             bg=BG_KART
         ).pack(side="left", padx=(0, 8))
 
@@ -99,8 +107,10 @@ class CanliAnalizEkrani(tk.Frame):
             yon_cerceve,
             text="Ön Görünüm",
             font=("Segoe UI", 10, "bold"),
-            fg=RENK_METIN,
-            bg="#2563EB",
+            fg=RENK_BEYAZ,
+            bg=RENK_MAVI,
+            activebackground=RENK_MAVI_KOY,
+            activeforeground=RENK_BEYAZ,
             relief="flat",
             padx=12,
             pady=4,
@@ -113,8 +123,10 @@ class CanliAnalizEkrani(tk.Frame):
             yon_cerceve,
             text="Yan Görünüm",
             font=("Segoe UI", 10, "bold"),
-            fg="#94A3B8",
-            bg="#334155",
+            fg=RENK_METIN_2,
+            bg=RENK_PASIF,
+            activebackground=RENK_CIZGI,
+            activeforeground=RENK_METIN,
             relief="flat",
             padx=12,
             pady=4,
@@ -129,8 +141,8 @@ class CanliAnalizEkrani(tk.Frame):
             text="↻ Yatay (Normal)",
             font=("Segoe UI", 10, "bold"),
             fg=RENK_METIN,
-            bg="#475569",
-            activebackground="#64748B",
+            bg=RENK_PASIF,
+            activebackground=RENK_CIZGI,
             activeforeground=RENK_METIN,
             relief="flat",
             padx=12,
@@ -144,10 +156,10 @@ class CanliAnalizEkrani(tk.Frame):
             yon_cerceve,
             text="📐 4:3 Tam Açı",
             font=("Segoe UI", 10, "bold"),
-            fg=RENK_METIN,
-            bg="#0D9488",
-            activebackground="#0F766E",
-            activeforeground=RENK_METIN,
+            fg=RENK_BEYAZ,
+            bg=RENK_VURGU,
+            activebackground=RENK_VURGU_KOY,
+            activeforeground=RENK_BEYAZ,
             relief="flat",
             padx=10,
             pady=4,
@@ -165,32 +177,40 @@ class CanliAnalizEkrani(tk.Frame):
         sol_alan.pack(side="left", fill="both", expand=True)
 
         # Kamera Cercevesi
-        self.kamera_cerceve = tk.Frame(sol_alan, bg="#050508", width=720, height=540)
+        self.kamera_cerceve = tk.Frame(
+            sol_alan, bg="#111815", width=720, height=540,
+            highlightbackground=RENK_CIZGI, highlightthickness=1
+        )
         self.kamera_cerceve.pack(fill="both", expand=True)
         self.kamera_cerceve.pack_propagate(False)
 
         self.kamera_etiket = tk.Label(
             self.kamera_cerceve,
             text="Kamera başlatılıyor...\nLütfen bekleyin.",
-            fg="#94A3B8",
-            bg="#050508",
+            fg="#CBD5E1",
+            bg="#111815",
             font=("Segoe UI", 12),
         )
         self.kamera_etiket.pack(expand=True)
 
-        # Durum Cubugu (Hareketsizlik ve Uyari)
+        # Durum Cubugu (Hareketsizlik ve Uyari - Pastel tonlar)
         self.durum_etiket = tk.Label(
             sol_alan,
             text="Pose Algılayıcı Başlatılıyor...",
             font=("Segoe UI", 11, "bold"),
-            fg="#94A3B8",
-            bg="#111827",
+            fg=RENK_METIN_2,
+            bg=BG_PANEL,
+            highlightbackground=RENK_CIZGI,
+            highlightthickness=1,
             pady=8
         )
         self.durum_etiket.pack(fill="x", pady=(8, 0))
 
         # Sag: Canli Metrik Paneli
-        sag_panel = tk.Frame(govde, bg=BG_PANEL, width=320)
+        sag_panel = tk.Frame(
+            govde, bg=BG_PANEL, width=320,
+            highlightbackground=RENK_CIZGI, highlightthickness=1
+        )
         sag_panel.pack(side="right", fill="y", padx=(16, 0))
         sag_panel.pack_propagate(False)
 
@@ -206,7 +226,7 @@ class CanliAnalizEkrani(tk.Frame):
             sag_panel,
             text="Ön Görünüm Ölçümleri (Simetri)",
             font=("Segoe UI", 9),
-            fg="#94A3B8",
+            fg=RENK_METIN_2,
             bg=BG_PANEL,
         )
         self.yon_bilgi_etiket.pack(pady=(0, 12))
@@ -220,10 +240,10 @@ class CanliAnalizEkrani(tk.Frame):
             sag_panel,
             text="💾  Ölçümü Raporla & Kaydet",
             font=("Segoe UI", 11, "bold"),
-            fg=RENK_METIN,
-            bg="#16A34A",
-            activebackground="#15803D",
-            activeforeground=RENK_METIN,
+            fg=RENK_BEYAZ,
+            bg=RENK_MAVI,
+            activebackground=RENK_MAVI_KOY,
+            activeforeground=RENK_BEYAZ,
             relief="flat",
             padx=12,
             pady=10,
@@ -235,20 +255,22 @@ class CanliAnalizEkrani(tk.Frame):
     def _yon_degistir(self, yeni_yon):
         self.secili_yon = yeni_yon
         if yeni_yon == "on":
-            self.btn_on.config(bg="#2563EB", fg=RENK_METIN)
-            self.btn_yan.config(bg="#334155", fg="#94A3B8")
+            self.btn_on.config(bg=RENK_MAVI, fg=RENK_BEYAZ)
+            self.btn_yan.config(bg=RENK_PASIF, fg=RENK_METIN_2)
             self.yon_bilgi_etiket.config(text="Ön Görünüm Ölçümleri (Omuz/Kalça/Omurga)")
         else:
-            self.btn_on.config(bg="#334155", fg="#94A3B8")
-            self.btn_yan.config(bg="#2563EB", fg=RENK_METIN)
+            self.btn_on.config(bg=RENK_PASIF, fg=RENK_METIN_2)
+            self.btn_yan.config(bg=RENK_MAVI, fg=RENK_BEYAZ)
             self.yon_bilgi_etiket.config(text="Yan Görünüm Ölçümleri (CVA/Baş/Diz)")
         self._metrik_gecmis.clear()
 
     def _dondurme_degistir(self):
         self.dondurme_indeksi = (self.dondurme_indeksi + 1) % len(self.dondurme_adimlari)
         kod, etiket = self.dondurme_adimlari[self.dondurme_indeksi]
-        aktif_renk = "#0D9488" if kod is not None else "#475569"
-        self.btn_dondur.config(text=f"↻ {etiket}", bg=aktif_renk)
+        if kod is not None:
+            self.btn_dondur.config(text=f"↻ {etiket}", bg=RENK_VURGU, fg=RENK_BEYAZ)
+        else:
+            self.btn_dondur.config(text=f"↻ {etiket}", bg=RENK_PASIF, fg=RENK_METIN)
         # Kamera yonu degistigi icin onceki hareket gecmisini sifirla
         if self.algilayici:
             self.algilayici._gecmis.clear()
@@ -269,13 +291,13 @@ class CanliAnalizEkrani(tk.Frame):
                 self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
                 gw = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
                 gh = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            self.btn_oran.config(text=f"📐 4:3 ({gw}x{gh})", bg="#0D9488")
+            self.btn_oran.config(text=f"📐 4:3 ({gw}x{gh})", bg=RENK_VURGU, fg=RENK_BEYAZ)
         else:
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
             gw = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
             gh = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            self.btn_oran.config(text=f"📐 16:9 ({gw}x{gh})", bg="#475569")
+            self.btn_oran.config(text=f"📐 16:9 ({gw}x{gh})", bg=RENK_PASIF, fg=RENK_METIN)
 
     def _oran_degistir(self):
         self.genis_aci_4_3 = not self.genis_aci_4_3
@@ -346,14 +368,14 @@ class CanliAnalizEkrani(tk.Frame):
                     if hareketsiz:
                         self.durum_etiket.config(
                             text="✓ HAREKETSİZ (Ölçüme Uygun)",
-                            fg="#22C55E",
-                            bg="#064E3B"
+                            fg="#166534",
+                            bg="#DCFCE7"
                         )
                     else:
                         self.durum_etiket.config(
                             text="⚠ Hareket Algılandı — Lütfen sabit durun...",
-                            fg="#F59E0B",
-                            bg="#78350F"
+                            fg="#92400E",
+                            bg="#FEF3C7"
                         )
 
                     # Metrikleri hesapla (G-03 kalibrasyon, G-04 yon filtreli, B-10 kamera yuksekligi)
@@ -377,8 +399,8 @@ class CanliAnalizEkrani(tk.Frame):
                 else:
                     self.durum_etiket.config(
                         text="Poz Algılanamadı — Lütfen tam vücut görünecek şekilde durun",
-                        fg="#EF4444",
-                        bg="#7F1D1D"
+                        fg="#991B1B",
+                        bg="#FEE2E2"
                     )
 
         # Bir sonraki frame
@@ -393,13 +415,16 @@ class CanliAnalizEkrani(tk.Frame):
                 self.metrik_kart_kapsayici,
                 text="Bu görünüm için henüz\nölçüm hesaplanamadı.",
                 font=("Segoe UI", 10),
-                fg="#94A3B8",
+                fg=RENK_METIN_2,
                 bg=BG_PANEL,
             ).pack(pady=20)
             return
 
         for u in uyarilar:
-            kart = tk.Frame(self.metrik_kart_kapsayici, bg=BG_KART, pady=6, padx=8)
+            kart = tk.Frame(
+                self.metrik_kart_kapsayici, bg=BG_KART, pady=7, padx=10,
+                highlightbackground=RENK_CIZGI, highlightthickness=1
+            )
             kart.pack(fill="x", pady=4)
 
             # Ust satir: Ad ve ikon
@@ -428,7 +453,7 @@ class CanliAnalizEkrani(tk.Frame):
                 kart,
                 text=deger_metin,
                 font=("Segoe UI", 9),
-                fg="#CBD5E1",
+                fg=RENK_METIN_2,
                 bg=BG_KART,
             ).pack(anchor="w", pady=(2, 0))
 

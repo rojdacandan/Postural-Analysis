@@ -1,20 +1,23 @@
-# Postür Analizi - Tasarim Sistemi
+# Postür Analizi - Tasarim Sistemi (Pastel Fizyoterapi Yesili)
 # Tum renkler, fontlar ve boyutlar burada tanimlanir.
 # Diger dosyalar buradan import eder.
 
-# ── Renkler ──────────────────────────────────────────
-BG_KOYU       = "#0F1117"   # Ana arka plan (koyu lacivert)
-BG_KART       = "#1E2130"   # Kart arka plani
-BG_PANEL      = "#161824"   # Yan panel arka plani
-RENK_MAVI     = "#4F8EF7"   # Vurgu / buton rengi
-RENK_MAVI_KOY = "#3A6FD8"   # Buton hover
-RENK_YESIL    = "#22C55E"   # Iyi / normal durum
-RENK_TURUNCU  = "#F59E0B"   # Dikkat / orta durum
-RENK_KIRMIZI  = "#EF4444"   # Kritik / kotu durum
-RENK_METIN    = "#E2E8F0"   # Ana metin
-RENK_METIN_2  = "#94A3B8"   # Ikincil metin (gri)
-RENK_CIZGI    = "#2D3148"   # Ayirici cizgi rengi
-RENK_BEYAZ    = "#FFFFFF"
+# ── Renkler (Pastel Saglik / Fizyoterapi Paleti) ─────
+BG_KOYU        = "#F3F7F4"   # Ana arka plan (yumusak pastel adacayi)
+BG_KART        = "#FFFFFF"   # Kart arka plani (temiz beyaz)
+BG_PANEL       = "#E7EFE8"   # Yan panel ve giris alani (pastel nane/adacayi)
+RENK_MAVI      = "#2F855A"   # Ana aksiyon butonu (sakin fizyoterapi yesili)
+RENK_MAVI_KOY  = "#276749"   # Ana buton hover
+RENK_VURGU     = "#319795"   # Ikincil vurgu (yumusak okaliptus/teal)
+RENK_VURGU_KOY = "#2C7A7B"   # Ikincil vurgu hover
+RENK_PASIF     = "#DCE7DD"   # Pasif buton arka plani
+RENK_YESIL     = "#15803D"   # Iyi / normal durum
+RENK_TURUNCU   = "#D97706"   # Dikkat / orta durum
+RENK_KIRMIZI   = "#DC2626"   # Kritik / kotu durum
+RENK_METIN     = "#1C3124"   # Ana metin (koyu orman yesili)
+RENK_METIN_2   = "#526B5B"   # Ikincil metin (yumusak adacayi grisi)
+RENK_CIZGI     = "#CFE0D1"   # Ince pastel cerceve / ayirici cizgi
+RENK_BEYAZ     = "#FFFFFF"   # Koyu buton uzeri beyaz yazi
 
 # ── Uyari Seviyeleri ─────────────────────────────────
 UYARI_RENKLER = {

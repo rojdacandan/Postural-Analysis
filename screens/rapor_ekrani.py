@@ -1,10 +1,15 @@
 """
-Postur Analizi - Rapor Ekrani
+Postur Analizi - Rapor Ekrani (Pastel Fizyoterapi Yesili)
 Seans sonuclari ve uzman notu burada gosterilir / duzenlenir.
 """
 import tkinter as tk
-from assets.styles import BG_KOYU, RENK_METIN, BG_KART
-from database.db_manager import seans_getir, seans_olcumler, seans_guncelle
+from tkinter import messagebox
+from assets.styles import (
+    BG_KOYU, BG_KART, BG_PANEL, RENK_METIN, RENK_METIN_2,
+    RENK_MAVI, RENK_MAVI_KOY, RENK_PASIF, RENK_CIZGI, RENK_BEYAZ,
+    UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER
+)
+from database.db_manager import seans_getir, seans_olcumler, seans_guncelle, hasta_getir
 
 
 class RaporEkrani(tk.Frame):
@@ -18,15 +23,20 @@ class RaporEkrani(tk.Frame):
 
     def _arayuz_olustur(self):
         # Ust bar
-        ust = tk.Frame(self, bg=BG_KART, height=50)
+        ust = tk.Frame(
+            self, bg=BG_KART, height=52,
+            highlightbackground=RENK_CIZGI, highlightthickness=1
+        )
         ust.pack(fill="x")
 
         tk.Button(
             ust,
             text="← Geri",
-            font=("Helvetica", 11),
+            font=("Segoe UI", 11, "bold"),
             fg=RENK_METIN,
             bg=BG_KART,
+            activebackground=RENK_PASIF,
+            activeforeground=RENK_METIN,
             relief="flat",
             padx=16,
             pady=10,
@@ -37,32 +47,44 @@ class RaporEkrani(tk.Frame):
         tk.Label(
             ust,
             text="Seans Raporu",
-            font=("Helvetica", 14, "bold"),
+            font=("Segoe UI", 14, "bold"),
             fg=RENK_METIN,
             bg=BG_KART,
         ).pack(side="left", padx=20)
 
         # Icerik
         icerik = tk.Frame(self, bg=BG_KOYU)
-        icerik.pack(fill="both", expand=True, padx=24, pady=20)
+        icerik.pack(fill="both", expand=True, padx=32, pady=20)
+
+        self.bilgi_etiket = tk.Label(
+            icerik,
+            text="",
+            font=("Segoe UI", 11, "bold"),
+            fg=RENK_MAVI,
+            bg=BG_KOYU,
+        )
+        self.bilgi_etiket.pack(anchor="w", pady=(0, 12))
 
         # Olcum listesi
         tk.Label(
             icerik,
             text="Ölçüm Sonuçları",
-            font=("Helvetica", 13, "bold"),
+            font=("Segoe UI", 13, "bold"),
             fg=RENK_METIN,
             bg=BG_KOYU,
         ).pack(anchor="w", pady=(0, 8))
 
-        self.olcum_cerceve = tk.Frame(icerik, bg=BG_KART)
+        self.olcum_cerceve = tk.Frame(
+            icerik, bg=BG_KART, padx=12, pady=10,
+            highlightbackground=RENK_CIZGI, highlightthickness=1
+        )
         self.olcum_cerceve.pack(fill="x", pady=(0, 20))
 
         # Uzman notu
         tk.Label(
             icerik,
             text="Uzman Notu",
-            font=("Helvetica", 12, "bold"),
+            font=("Segoe UI", 12, "bold"),
             fg=RENK_METIN,
             bg=BG_KOYU,
         ).pack(anchor="w", pady=(0, 4))
@@ -70,52 +92,77 @@ class RaporEkrani(tk.Frame):
         self.uzman_notu = tk.Text(
             icerik,
             height=5,
-            font=("Helvetica", 11),
+            font=("Segoe UI", 11),
             fg=RENK_METIN,
             bg=BG_KART,
             insertbackground=RENK_METIN,
             relief="flat",
-            padx=10,
-            pady=8,
+            highlightthickness=1,
+            highlightbackground=RENK_CIZGI,
+            padx=12,
+            pady=10,
         )
         self.uzman_notu.pack(fill="x")
 
         tk.Button(
             icerik,
             text="💾  Kaydet",
-            font=("Helvetica", 12),
-            fg=RENK_METIN,
-            bg="#15803D",
-            activebackground="#166534",
-            activeforeground=RENK_METIN,
+            font=("Segoe UI", 12, "bold"),
+            fg=RENK_BEYAZ,
+            bg=RENK_MAVI,
+            activebackground=RENK_MAVI_KOY,
+            activeforeground=RENK_BEYAZ,
             relief="flat",
-            padx=16,
-            pady=8,
+            padx=20,
+            pady=10,
             cursor="hand2",
             command=self._kaydet,
-        ).pack(anchor="e", pady=12)
+        ).pack(anchor="e", pady=14)
 
     def _verileri_yukle(self):
         """Veritabanindan seans verilerini ceker ve gosterir."""
         olcumler = seans_olcumler(self.seans_id)
         for o in olcumler:
-            satir = tk.Label(
-                self.olcum_cerceve,
-                text=f"  {o['yon'].upper():4}  |  {o['metrik']:15}  |  "
-                     f"{o['deger']:7.2f} {o['birim']:7}  |  {o['uyari_seviyesi'].upper()}",
-                font=("Courier", 11),
+            sev = o["uyari_seviyesi"]
+            renk = UYARI_RENKLER.get(sev, RENK_METIN)
+            ikon = UYARI_IKONLAR.get(sev, "•")
+            etiket = UYARI_ETIKETLER.get(sev, sev.upper())
+
+            satir = tk.Frame(self.olcum_cerceve, bg=BG_KART)
+            satir.pack(fill="x", pady=3)
+
+            tk.Label(
+                satir,
+                text=f"{o['yon'].upper():4}  |  {o['metrik']:15}  |  {o['deger']:7.2f} {o['birim']}",
+                font=("Consolas", 11),
                 fg=RENK_METIN,
                 bg=BG_KART,
                 anchor="w",
-            )
-            satir.pack(fill="x", padx=12, pady=2)
+            ).pack(side="left")
+
+            tk.Label(
+                satir,
+                text=f"{ikon} {etiket}",
+                font=("Segoe UI", 10, "bold"),
+                fg=renk,
+                bg=BG_KART,
+            ).pack(side="right", padx=6)
 
         seans = seans_getir(self.seans_id)
-        if seans and seans["uzman_notu"]:
-            self.uzman_notu.insert("1.0", seans["uzman_notu"])
+        if seans:
+            h = hasta_getir(seans["hasta_id"])
+            if h:
+                boy_metni = f"{int(h['boy_cm'])} cm" if h["boy_cm"] else "Boy belirtilmedi"
+                hasta_bilgi = f"{h['ad_soyad']} ({boy_metni})"
+            else:
+                hasta_bilgi = "Bilinmeyen Kişi"
+            self.bilgi_etiket.config(text=f"Kişi: {hasta_bilgi}   |   Tarih: {seans['tarih']}")
+            if seans["uzman_notu"]:
+                self.uzman_notu.insert("1.0", seans["uzman_notu"])
 
     def _kaydet(self):
         """Uzman notunu veritabanina kaydeder."""
         if self.seans_id:
             not_metni = self.uzman_notu.get("1.0", "end").strip()
             seans_guncelle(self.seans_id, uzman_notu=not_metni)
+            messagebox.showinfo("Başarılı", "Uzman notu kaydedildi.")

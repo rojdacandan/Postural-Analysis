@@ -184,7 +184,7 @@ class AnaEkran(tk.Frame):
             text="📋  Geçmiş Seanslar",
             font=("Segoe UI", 13, "bold"),
             fg=RENK_METIN,
-            bg=RENK_KART,
+            bg=BG_KART,
             activebackground=RENK_PASIF,
             activeforeground=RENK_METIN,
             relief="flat",

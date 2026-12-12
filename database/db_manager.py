@@ -194,6 +194,16 @@ def seans_getir(seans_id):
     return sonuc
 
 
+def seans_sil(seans_id):
+    """Tek bir seansi ve ona bagli olcumleri siler."""
+    conn = baglanti_al()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM olcumler WHERE seans_id = ?", (seans_id,))
+    cursor.execute("DELETE FROM seanslar WHERE id = ?", (seans_id,))
+    conn.commit()
+    conn.close()
+
+
 # ── OLCUM islemleri ───────────────────────────────────────────────────────────
 
 def olcum_ekle(seans_id, yon, metrik, deger, birim, uyari_seviyesi, goruntu_yolu=""):

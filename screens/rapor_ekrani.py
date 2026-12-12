@@ -6,10 +6,12 @@ import tkinter as tk
 from tkinter import messagebox
 from assets.styles import (
     BG_KOYU, BG_KART, BG_PANEL, RENK_METIN, RENK_METIN_2,
-    RENK_MAVI, RENK_MAVI_KOY, RENK_PASIF, RENK_CIZGI, RENK_BEYAZ,
+    RENK_MAVI, RENK_MAVI_KOY, RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_KIRMIZI,
     UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER
 )
-from database.db_manager import seans_getir, seans_olcumler, seans_guncelle, hasta_getir
+from database.db_manager import (
+    seans_getir, seans_olcumler, seans_guncelle, hasta_getir, seans_sil
+)
 
 
 class RaporEkrani(tk.Frame):
@@ -17,6 +19,12 @@ class RaporEkrani(tk.Frame):
         super().__init__(parent, bg=BG_KOYU, **kwargs)
         self.ekran_goster = ekran_goster
         self.seans_id = seans_id
+        # Geri tusu ayni kisinin seans listesine donsun diye hasta_id'yi baslangicta al
+        self.hasta_id = None
+        if seans_id:
+            seans = seans_getir(seans_id)
+            if seans:
+                self.hasta_id = seans["hasta_id"]
         self._arayuz_olustur()
         if seans_id:
             self._verileri_yukle()
@@ -41,7 +49,7 @@ class RaporEkrani(tk.Frame):
             padx=16,
             pady=10,
             cursor="hand2",
-            command=lambda: self.ekran_goster("gecmis"),
+            command=self._geri_don,
         ).pack(side="left")
 
         tk.Label(
@@ -51,6 +59,21 @@ class RaporEkrani(tk.Frame):
             fg=RENK_METIN,
             bg=BG_KART,
         ).pack(side="left", padx=20)
+
+        tk.Button(
+            ust,
+            text="🗑️  Raporu Sil",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_KIRMIZI,
+            bg="#FEE2E2",
+            activebackground="#FECACA",
+            activeforeground=RENK_KIRMIZI,
+            relief="flat",
+            padx=12,
+            pady=6,
+            cursor="hand2",
+            command=self._raporu_sil,
+        ).pack(side="right", padx=16)
 
         # Icerik
         icerik = tk.Frame(self, bg=BG_KOYU)
@@ -159,6 +182,21 @@ class RaporEkrani(tk.Frame):
             self.bilgi_etiket.config(text=f"Kişi: {hasta_bilgi}   |   Tarih: {seans['tarih']}")
             if seans["uzman_notu"]:
                 self.uzman_notu.insert("1.0", seans["uzman_notu"])
+
+    def _geri_don(self):
+        """Ayni kisinin secili oldugu Gecmis Seanslar ekranina doner."""
+        self.ekran_goster("gecmis", hasta_id=self.hasta_id)
+
+    def _raporu_sil(self):
+        if not self.seans_id:
+            return
+        onay = messagebox.askyesno(
+            "Raporu Sil",
+            "Bu rapor ve tüm ölçümleri kalıcı olarak silinsin mi?"
+        )
+        if onay:
+            seans_sil(self.seans_id)
+            self.ekran_goster("gecmis", hasta_id=self.hasta_id)
 
     def _kaydet(self):
         """Uzman notunu veritabanina kaydeder."""

@@ -7,9 +7,9 @@ from tkinter import messagebox
 from assets.styles import (
     BG_KOYU, BG_KART, BG_PANEL, RENK_METIN, RENK_METIN_2,
     RENK_MAVI, RENK_MAVI_KOY, RENK_VURGU, RENK_VURGU_KOY,
-    RENK_PASIF, RENK_CIZGI, RENK_BEYAZ
+    RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_KIRMIZI
 )
-from database.db_manager import hasta_listele, hasta_ekle
+from database.db_manager import hasta_listele, hasta_ekle, hasta_sil
 
 
 class AnaEkran(tk.Frame):
@@ -74,14 +74,32 @@ class AnaEkran(tk.Frame):
         self.hasta_listbox.pack(fill="both", expand=True, pady=(0, 10))
         self.hasta_listbox.bind("<<ListboxSelect>>", self._hasta_secildi)
 
+        sol_alt = tk.Frame(sol, bg=BG_KART)
+        sol_alt.pack(fill="x")
+
         self.secili_etiket = tk.Label(
-            sol,
+            sol_alt,
             text="Seçili kişi: Henüz seçilmedi",
             font=("Segoe UI", 10, "bold"),
             fg=RENK_MAVI,
             bg=BG_KART,
         )
-        self.secili_etiket.pack(anchor="w")
+        self.secili_etiket.pack(side="left")
+
+        tk.Button(
+            sol_alt,
+            text="🗑️ Seçili Kişiyi Sil",
+            font=("Segoe UI", 9, "bold"),
+            fg=RENK_KIRMIZI,
+            bg="#FEE2E2",
+            activebackground="#FECACA",
+            activeforeground=RENK_KIRMIZI,
+            relief="flat",
+            padx=10,
+            pady=4,
+            cursor="hand2",
+            command=self._kisi_sil,
+        ).pack(side="right")
 
         # ── Sag Kart: Yeni Kisi Ekle ─────────────────────────────────────────
         sag = tk.Frame(
@@ -256,6 +274,20 @@ class AnaEkran(tk.Frame):
         self.giris_ad.delete(0, "end")
         self.giris_yas.delete(0, "end")
         self._hastalari_yukle(secilecek_id=yeni_id)
+
+    def _kisi_sil(self):
+        if not self.secili_hasta_id:
+            messagebox.showwarning("Kişi Seçilmedi", "Lütfen silmek için listeden bir kişi seçin.")
+            return
+        sec = self.hasta_listbox.curselection()
+        ad = self._hastalar[sec[0]]["ad_soyad"] if sec else "Seçili kişi"
+        onay = messagebox.askyesno(
+            "Kişiyi Sil",
+            f"'{ad}' ve bu kişiye ait tüm seans/rapor kayıtları kalıcı olarak silinsin mi?"
+        )
+        if onay:
+            hasta_sil(self.secili_hasta_id)
+            self._hastalari_yukle()
 
     def _analizi_baslat(self):
         if not self.secili_hasta_id:

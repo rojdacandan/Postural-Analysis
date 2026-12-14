@@ -8,7 +8,15 @@ import sys
 import os
 
 # Proje kokunu path'e ekle
-sys.path.insert(0, os.path.dirname(__file__))
+PROJE_KOKU = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, PROJE_KOKU)
+
+# Windows gorev cubugunda Python yerine ozel uygulama ikonu gorunmesi icin
+try:
+    import ctypes
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("postur.analizi.uygulama")
+except Exception:
+    pass
 
 from assets.styles import (
     BG_KOYU, RENK_METIN, PENCERE_GENISLIK,
@@ -21,8 +29,14 @@ class Uygulama(tk.Tk):
     def __init__(self):
         super().__init__()
 
-        # Pencere ayarlari
+        # Pencere ayarlari ve ozel ikon
         self.title(PENCERE_BASLIK)
+        ikon_yolu = os.path.join(PROJE_KOKU, "assets", "ikon_postur.ico")
+        if os.path.exists(ikon_yolu):
+            try:
+                self.iconbitmap(ikon_yolu)
+            except Exception:
+                pass
         self.geometry(f"{PENCERE_GENISLIK}x{PENCERE_YUKSEKLIK}")
         self.configure(bg=BG_KOYU)
         self.resizable(True, True)

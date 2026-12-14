@@ -45,6 +45,31 @@ Omuz ortası ile kalça ortası arasındaki vektörün vertikalden sapması.
   brace for progressive spinal collapse." *Chiropractic & Osteopathy*, 11, 6.
 - 2° altı ölçüm hatası ve normal postür varyasyonu içinde değerlendirilmektedir.
 
+### Baş Yana Eğimi (`bas_yana_egim`) — Eşik: < 2°
+
+Ön ve arka görünümde sağ–sol kulak hizasının yataydan eğimi.
+
+- **Kaynak:** Ferreira E.A. ve ark. (2011). "Quantitative assessment of postural
+  alignment in young adults based on photographs of anterior, posterior, and
+  lateral views." *Journal of Manipulative and Physiological Therapeutics*, 34(6), 371–380.
+- 2° altı baş deviasyonu normal kabul edilmektedir; belirgin eğim tortikollis veya
+  servikal asimetri şüphesi olarak değerlendirilir.
+
+### Ön Diz Hizası (`on_diz_acisi`) — Normal Aralık: 170°–180°
+
+Anterior/posterior düzlemde kalça–diz–ayak bileği açısı (genu varum/valgum taraması).
+
+- **Kaynak:** Ağır H., *Postür Muayenesi*, s. 192; Kendall F.P. ve ark. (2005).
+- Fizyolojik diz açısı varyasyonu nedeniyle 170°–180° arası normal kabul edilir;
+  belirgin sapmalarda varus/valgus klinik muayenesi önerilir.
+
+### Diz Hiperekstansiyonu (`diz_rekurvatum`) — Eşik: ≤ 10°
+
+Yan görünümde dizin anatomik olarak arkaya esneme miktarı (*genu rekurvatum*).
+
+- **Kaynak:** Ağır H., *Postür Muayenesi*, s. 192: "Dizin hiperekstansiyonda
+  olmasına genu rekurvatum denilir. Bu durum 10 dereceye kadar normal kabul edilir."
+
 ---
 
 ## 2. Sistemin Sınırlılıkları
@@ -61,9 +86,10 @@ Omuz ortası ile kalça ortası arasındaki vektörün vertikalden sapması.
 
 ### 2.2 Kalibrasyon Varsayımı
 
-- Piksel/cm oranı, gövde uzunluğunun boyun %52'si olduğu varsayımıyla
-  (Drillis & Contini 1966) hesaplanmaktadır. Bu oran ortalama yetişkin için
-  geçerlidir; çocuk ve obez bireyler için hata payı artabilir.
+- Piksel/cm oranı, omuz (akromiyon) ile kalça arasındaki gövde uzunluğunun boyun
+  %29'u olduğu varsayımıyla (Drillis & Contini 1966: 0.818 - 0.530 = 0.288)
+  hesaplanmaktadır. Bu oran ortalama yetişkin için geçerlidir; çocuk ve obez
+  bireyler için hata payı artabilir.
 
 - Kamera yüksekliği ve açısı sabit tutulmazsa kalibrasyon seans içinde
   geçersizleşebilir.
@@ -76,13 +102,37 @@ Omuz ortası ile kalça ortası arasındaki vektörün vertikalden sapması.
 - Bu durum danışman tarafından bilinen sınırlılık (B-06) olarak belgelenmiştir
   ve bir hata değil, mevcut teknik kısıtlamanın kabul edilmiş sonucudur.
 
-### 2.4 Hareketsizlik Tespiti
+### 2.4 Düzlem ve Derinlik Sınırlılıkları (Ön, Yan, Arka)
 
-- Hareketsizlik yalnızca sol omuz koordinatına bakılarak tespit edilmektedir.
-  Gövde sabit iken baş veya kol hareketi bu tespit tarafından yakalanamamaktadır.
+- **Genu rekurvatum yön ayrımı:** Sistem, diz ekleminin bakış yönüne göre öne
+  (fleksiyon) veya arkaya (hiperekstansiyon) bükülmesini vektör çarpımıyla ayırır;
+  ancak kıyafet altındaki küçük eklem kaymalarında uzman gözlemi esastır.
+- **2D kamerayla ölçülemeyen klinik bulgular:** Klinik muayenede (Ağır,
+  s. 188–193; Otman ve ark., 1995; Kendall ve ark., 2005; Magee & Manske, 2020)
+  bakılan **torakal kifoz / lomber lordoz eğrilikleri, pelvik tilt (SIAS/SIPS
+  palpasyonu), göğüs kafesi deformiteleri, skapula simetrisi, bacak boyu
+  eşitsizliği, ayak arkları (pes planus/kavus) ve kalkaneal valgus/varus**
+  MediaPipe 2D eklem noktalarıyla ölçülemez. Bu bulgular ekrandaki
+  *Uzman Gözlemi* hatırlatması eşliğinde rapordaki *Uzman Notu* alanına
+  kaydedilir; ayrıca arka görünümde yüz gizlendiğinde sağ/sol omuz etiketleri
+  yer değiştirebileceğinden işaret yerine mutlak sapma dikkate alınmalıdır.
 
-### 2.5 Klinik Kullanım Uyarısı
+### 2.5 Hareketsizlik Tespiti
+
+- Hareketsizlik son 30 karedeki sol ve sağ omuz orta noktasına bakılarak
+  tespit edilmektedir. Gövde sabit iken baş veya kol hareketi bu tespit
+  tarafından yakalanamamaktadır.
+
+### 2.6 Klinik Kullanım Uyarısı
 
 Bu sistem bir karar destek aracıdır. Hesaplanan değerler yalnızca eğitimli bir
 sağlık profesyoneli tarafından, diğer klinik bulgularla birlikte değerlendirilmelidir.
 Sistem, tıbbi tanı veya tedavi kararını tek başına belirleyemez.
+
+---
+
+## 3. Ek Klinik Kaynaklar
+
+- Ağır H. "Bölüm 24: Postür Muayenesi." *İç Hastalıklarında Temel Semiyoloji*, s. 187–194.
+- Otman A.S., Demirel H., Sade A. (1995). *Tedavi Hareketlerinde Temel Değerlendirme Prensipleri*. Hacettepe Yayınları, Ankara.
+- Magee D.J., Manske R.C. (2020). *Orthopedic Physical Assessment*. Elsevier Health Sciences.

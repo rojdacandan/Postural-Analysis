@@ -31,6 +31,7 @@ Postür Analizi/
 │   └── db_manager.py        # SQLite CRUD işlemleri
 └── screens/
     ├── ana_ekran.py         # Ana ekran
+    ├── kisi_yonetimi.py     # Ortak kişi formu, arama ve güncelleme penceresi
     ├── canli_analiz.py      # Canlı analiz ekranı
     ├── rapor_ekrani.py      # Seans raporu ekranı
     └── gecmis_ekrani.py     # Geçmiş seanslar ekranı
@@ -43,15 +44,18 @@ Postür Analizi/
 | CVA (Kraniovertebal Açı) | Yan | ≥ 50° |
 | Baş Öne Eğimi | Yan | < 2.5 cm |
 | Diz Açısı | Yan | 168–180° |
-| Omuz Seviye Farkı | Ön | < 1.0 cm |
-| Kalça Seviye Farkı | Ön | < 1.0 cm |
-| Omurga Lateral Sapması | Ön | < 2.0° |
+| Diz Hiperekstansiyonu (Rekurvatum) | Yan | ≤ 10° |
+| Omuz Seviye Farkı | Ön / Arka | < 1.0 cm |
+| Kalça Seviye Farkı | Ön / Arka | < 1.0 cm |
+| Omurga Lateral Sapması | Ön / Arka | < 2.0° |
+| Baş Yana Eğimi | Ön / Arka | < 2.0° |
+| Ön Diz Hizası | Ön / Arka | 170–180° |
 
 ## Teknik Notlar
 
 - **Kalibrasyon:** Piksel/cm oranı, hastanın boyu ve MediaPipe omuz–kalça
   mesafesinden otomatik hesaplanır (gövde omuz–kalça arası ≈ boyun %29'u, Drillis & Contini 1966).
-- **Görüntü yönü:** `tum_metrikleri_hesapla(yon="on"|"yan")` ile yalnızca
+- **Görüntü yönü:** `tum_metrikleri_hesapla(yon="on"|"yan"|"arka")` ile yalnızca
   ilgili metrikler hesaplanır; yanlış yön karışımı önlenir.
 - **Veritabanı:** `database/postur.db` (SQLite). `db_manager.py`'yi doğrudan
   çalıştırmak veritabanını etkilemez (`:memory:` kullanır).
@@ -66,7 +70,7 @@ Postür Analizi/
 
 ### Current Working Features
 - Live webcam feed rendered inside the Tkinter UI with MediaPipe skeleton & plumb-line overlay, `4:3` / `16:9` aspect toggle, and `90°` vertical camera rotation (`screens/canli_analiz.py`).
-- View separation (`yon="on"` for shoulder, hip, and lateral spine alignment; `yon="yan"` for CVA, forward head shift, and knee angle) with automatic camera-facing left/right side selection.
+- View separation (`yon="on"` / `yon="arka"` for shoulder, hip, and lateral spine alignment; `yon="yan"` for CVA, forward head shift, and knee angle) with automatic camera-facing left/right side selection.
 - Height-based pixel-to-cm calibration using shoulder-to-hip torso length (~29% of body height) and camera height perspective adjustment.
 - Threshold evaluation (`core/alert_system.py`) and local SQLite session storage (`database/db_manager.py`; excluded from Git via `.gitignore`).
 - Reproducible camera-free test script with 5 synthetic coordinate scenarios (`python test_sentetik_senaryolar.py`).

@@ -142,13 +142,44 @@ def omurga_sapma_hesapla(omuz_sol, omuz_sag, kalca_sol, kalca_sag):
     return round(aci, 2)
 
 
+def bas_yana_egim_hesapla(sol_kulak, sag_kulak):
+    """
+    Basin saga/sola yana egimini hesaplar (derece).
+    On ve arka gorunumde kullanilir (tortikollis / lateral bas egimi).
+    Normal: < 2 derece
+    """
+    if sol_kulak is None or sag_kulak is None:
+        return None
+    return iki_nokta_aci(sol_kulak, sag_kulak)
+
+
+def diz_rekurvatum_kontrol(kalca, diz, ayak_bilegi, bakis_yonu=1):
+    """
+    Yan gorunumde dizin arkaya bukulme (genu rekurvatum) miktarini doner.
+    Diz fleksiyon halindeyse 0.0 doner; arkaya esneme varsa derece cinsinden
+    180 - ic_aci degerini doner (normal <= 10 derece, Hatice Agir s.192).
+    """
+    if kalca is None or diz is None or ayak_bilegi is None:
+        return None
+    ic_aci = uc_nokta_aci(kalca, diz, ayak_bilegi)
+    capraz = (
+        (diz[0] - kalca[0]) * (ayak_bilegi[1] - kalca[1])
+        - (diz[1] - kalca[1]) * (ayak_bilegi[0] - kalca[0])
+    ) * bakis_yonu
+    # capraz < 0 ise diz anatomik olarak arkaya (hiperekstansiyona) esnemistir
+    if capraz < 0 and (180.0 - ic_aci) > 1.0:
+        return round(180.0 - ic_aci, 2)
+    return 0.0
+
+
 def tum_metrikleri_hesapla(algilayici, boy_cm=170.0, yon="on", kamera_yukseklik_cm=100.0):
     """
     PoseAlgilayici nesnesinden tum metrikleri hesaplar.
 
     boy_cm              : Hastanin boyu (cm). Kalibrasyon hesabinda kullanilir.
-    yon                 : 'on' -> omuz/kalca/omurga sapmalari
-                          'yan' -> CVA, bas one egim, diz acisi
+    yon                 : 'on'   -> omuz/kalca/omurga sapmalari (Anterior)
+                          'yan'  -> CVA, bas one egim, diz acisi (Lateral)
+                          'arka' -> omuz/kalca/omurga sapmalari (Posterior)
     kamera_yukseklik_cm : Kameranin yerden yuksekligi (cm). Kalibrasyon
                           duzeltmesinde kullanilir (B-10 duzeltmesi).
 
@@ -196,11 +227,11 @@ def tum_metrikleri_hesapla(algilayici, boy_cm=170.0, yon="on", kamera_yukseklik_
     sonuclar = {}
 
     # ── G-04: yon parametresine gore metrik secimi ────────────────────────────
-    # 'on'  -> one gore cekilen goruntuler: omuz/kalca/omurga (simetri metrikleri)
-    # 'yan' -> yandan cekilen goruntuler:  CVA, bas one egim, diz acisi
+    # 'on' / 'arka' -> omuz, kalca ve omurga simetri metrikleri
+    # 'yan'         -> CVA, bas one egim, diz acisi
     # Her yon yalnizca kendi goruntusuyle anlamli sonuc verir.
 
-    if yon in ("on", None):
+    if yon in ("on", "arka", None):
         # Omuz sapma
         omuz = omuz_sapma_hesapla(omuz_sol_lm, omuz_sag_lm, piksel_cm)
         if omuz is not None:
@@ -218,6 +249,18 @@ def tum_metrikleri_hesapla(algilayici, boy_cm=170.0, yon="on", kamera_yukseklik_
         )
         if omurga is not None:
             sonuclar["omurga_sapma"] = omurga
+
+        # Bas yana egim (kulaklar gorunuyorsa)
+        bas_egim = bas_yana_egim_hesapla(lm(PA.KULAK_SOL), lm(PA.KULAK_SAG))
+        if bas_egim is not None:
+            sonuclar["bas_yana_egim"] = bas_egim
+
+        # On / Arka diz hizasi (dizler ve ayak bilekleri kadrajda gorunuyorsa)
+        sol_diz_aci = diz_acisi_hesapla(kalca_sol_lm, lm(PA.DIZ_SOL), lm(PA.AYAK_BILEGI_SOL))
+        sag_diz_aci = diz_acisi_hesapla(kalca_sag_lm, lm(PA.DIZ_SAG), lm(PA.AYAK_BILEGI_SAG))
+        mevcut_dizler = [a for a in (sol_diz_aci, sag_diz_aci) if a is not None]
+        if mevcut_dizler:
+            sonuclar["on_diz_acisi"] = min(mevcut_dizler)
 
     if yon in ("yan", None):
         # Kameraya hangi taraf donukse (sag veya sol) otomatik onu sec
@@ -259,10 +302,14 @@ def tum_metrikleri_hesapla(algilayici, boy_cm=170.0, yon="on", kamera_yukseklik_
         if bas is not None:
             sonuclar["bas_one_egim"] = bas
 
-        # Diz acisi
+        # Diz acisi ve hiperekstansiyon (genu rekurvatum)
         diz = diz_acisi_hesapla(kalca_yan, diz_yan, ayak_yan)
+        rekurvatum = diz_rekurvatum_kontrol(kalca_yan, diz_yan, ayak_yan, bakis_yonu=bakis_yonu)
         if diz is not None:
-            sonuclar["diz_acisi"] = diz
+            # Rekurvatum varsa fleksiyon acisini 180 tutup rekurvatumu ayri goster
+            sonuclar["diz_acisi"] = 180.0 if (rekurvatum and rekurvatum > 1.0) else diz
+        if rekurvatum is not None:
+            sonuclar["diz_rekurvatum"] = rekurvatum
 
     return sonuclar
 

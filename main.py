@@ -64,7 +64,7 @@ class Uygulama(tk.Tk):
 
         if ekran_adi == "ana":
             from screens.ana_ekran import AnaEkran
-            self.aktif_ekran = AnaEkran(self, self.ekran_goster)
+            self.aktif_ekran = AnaEkran(self, self.ekran_goster, **kwargs)
 
         elif ekran_adi == "canli_analiz":
             from screens.canli_analiz import CanliAnalizEkrani

@@ -1,7 +1,7 @@
 """
 Postur Analizi - Gecmis Seanslar Ekrani (Pastel Fizyoterapi Yesili)
 Hasta listesi ve gecmis seans kayitlari burada gosterilir.
-Kisi silme ve rapor (seans) silme islemleri de buradan yapilabilir.
+Kisi guncelleme, kisi silme ve rapor (seans) silme islemleri de buradan yapilabilir.
 """
 import tkinter as tk
 from tkinter import messagebox
@@ -9,14 +9,29 @@ from assets.styles import (
     BG_KOYU, BG_KART, BG_PANEL, RENK_METIN, RENK_METIN_2,
     RENK_MAVI, RENK_MAVI_KOY, RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_KIRMIZI
 )
-from database.db_manager import hasta_listele, hasta_seanslar, hasta_sil, seans_sil
+from database.db_manager import hasta_listele, hasta_seanslar, seans_sil
+from screens.kisi_yonetimi import (
+    arama_cubugu_olustur,
+    boy_metni_formatla,
+    hastalari_filtrele,
+    kisi_duzenleme_ac,
+    kisi_ozet_metni,
+    kisi_silme_uygula,
+    secili_hastayi_bul,
+    secim_icin_arama_kontrol,
+)
 
 
 class GecmisEkrani(tk.Frame):
     def __init__(self, parent, ekran_goster, hasta_id=None, **kwargs):
         super().__init__(parent, bg=BG_KOYU, **kwargs)
         self.ekran_goster = ekran_goster
+        self._hastalar = []
+        self._gorunen_hastalar = []
         self.secili_hasta = None
+        self._filtre_guncelleniyor = False
+        self._arama_var = tk.StringVar()
+        self._arama_var.trace_add("write", self._arama_degisti)
         self._arayuz_olustur()
         self._hastalari_yukle(secilecek_id=hasta_id)
 
@@ -40,7 +55,7 @@ class GecmisEkrani(tk.Frame):
             padx=16,
             pady=10,
             cursor="hand2",
-            command=lambda: self.ekran_goster("ana"),
+            command=lambda: self.ekran_goster("ana", hasta_id=self.secili_hasta),
         ).pack(side="left")
 
         tk.Label(
@@ -57,7 +72,7 @@ class GecmisEkrani(tk.Frame):
 
         # Sol: hasta listesi
         sol = tk.Frame(
-            icerik, bg=BG_KART, width=280,
+            icerik, bg=BG_KART, width=290,
             highlightbackground=RENK_CIZGI, highlightthickness=1
         )
         sol.pack(side="left", fill="y")
@@ -70,6 +85,10 @@ class GecmisEkrani(tk.Frame):
             fg=RENK_METIN,
             bg=BG_KART,
         ).pack(pady=(16, 8))
+
+        arama_cubugu_olustur(sol, self._arama_var, bg=BG_KART).pack(
+            fill="x", padx=10, pady=(0, 8)
+        )
 
         self.hasta_listbox = tk.Listbox(
             sol,
@@ -86,10 +105,28 @@ class GecmisEkrani(tk.Frame):
         )
         self.hasta_listbox.pack(fill="both", expand=True, padx=10, pady=(0, 8))
         self.hasta_listbox.bind("<<ListboxSelect>>", self._hasta_secildi)
+        self.hasta_listbox.bind("<Double-Button-1>", lambda _e: self._kisi_guncelle())
+
+        sol_butonlar = tk.Frame(sol, bg=BG_KART)
+        sol_butonlar.pack(fill="x", padx=10, pady=(0, 12))
 
         tk.Button(
-            sol,
-            text="🗑️  Seçili Kişiyi Sil",
+            sol_butonlar,
+            text="✏️  Güncelle",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_MAVI,
+            bg=BG_PANEL,
+            activebackground=RENK_PASIF,
+            activeforeground=RENK_MAVI_KOY,
+            relief="flat",
+            pady=6,
+            cursor="hand2",
+            command=self._kisi_guncelle,
+        ).pack(side="left", fill="x", expand=True, padx=(0, 4))
+
+        tk.Button(
+            sol_butonlar,
+            text="🗑️  Sil",
             font=("Segoe UI", 10, "bold"),
             fg=RENK_KIRMIZI,
             bg="#FEE2E2",
@@ -99,58 +136,118 @@ class GecmisEkrani(tk.Frame):
             pady=6,
             cursor="hand2",
             command=self._kisi_sil,
-        ).pack(fill="x", padx=10, pady=(0, 12))
+        ).pack(side="right", fill="x", expand=True, padx=(4, 0))
 
         # Sag: seans listesi
         sag = tk.Frame(icerik, bg=BG_KOYU)
         sag.pack(side="right", fill="both", expand=True, padx=(20, 0))
 
+        sag_ust = tk.Frame(sag, bg=BG_KOYU)
+        sag_ust.pack(fill="x", pady=(0, 10))
+
+        sag_baslik_grup = tk.Frame(sag_ust, bg=BG_KOYU)
+        sag_baslik_grup.pack(side="left", fill="x", expand=True)
+
         self.seans_baslik = tk.Label(
-            sag,
+            sag_baslik_grup,
             text="Seanslar",
-            font=("Segoe UI", 12, "bold"),
+            font=("Segoe UI", 13, "bold"),
             fg=RENK_METIN,
             bg=BG_KOYU,
+            anchor="w",
         )
-        self.seans_baslik.pack(anchor="w", pady=(0, 8))
+        self.seans_baslik.pack(anchor="w")
+
+        self.hasta_ozet_etiket = tk.Label(
+            sag_baslik_grup,
+            text="",
+            font=("Segoe UI", 10),
+            fg=RENK_METIN_2,
+            bg=BG_KOYU,
+            anchor="w",
+        )
+        self.hasta_ozet_etiket.pack(anchor="w")
+
+        self.yeni_analiz_btn = tk.Button(
+            sag_ust,
+            text="🎥  Yeni Analiz",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_BEYAZ,
+            bg=RENK_MAVI,
+            activebackground=RENK_MAVI_KOY,
+            activeforeground=RENK_BEYAZ,
+            relief="flat",
+            padx=14,
+            pady=7,
+            cursor="hand2",
+            command=self._analizi_baslat,
+        )
 
         self.seans_cerceve = tk.Frame(sag, bg=BG_KOYU)
         self.seans_cerceve.pack(fill="both", expand=True)
 
+    def _filtre_kilidi_ayarla(self, durum):
+        self._filtre_guncelleniyor = durum
+
     def _hastalari_yukle(self, secilecek_id=None):
         """Veritabanindan hastalari ceker ve listeler."""
         self._hastalar = hasta_listele()
+        secim_icin_arama_kontrol(
+            self._hastalar, secilecek_id, self._arama_var, self._filtre_kilidi_ayarla
+        )
+        self._listeyi_yenile(secilecek_id=secilecek_id)
+
+    def _arama_degisti(self, *_args):
+        if self._filtre_guncelleniyor:
+            return
+        self._listeyi_yenile(secilecek_id=self.secili_hasta)
+
+    def _listeyi_yenile(self, secilecek_id=None):
+        self._gorunen_hastalar = hastalari_filtrele(self._hastalar, self._arama_var.get())
         self.hasta_listbox.delete(0, "end")
         secilecek_indeks = None
-        for i, h in enumerate(self._hastalar):
-            boy = int(h["boy_cm"]) if h["boy_cm"] else 170
-            self.hasta_listbox.insert("end", f"  {h['ad_soyad']} ({boy} cm)")
-            if secilecek_id and h["id"] == secilecek_id:
+        for i, h in enumerate(self._gorunen_hastalar):
+            self.hasta_listbox.insert(
+                "end", f"  {h['ad_soyad']} ({boy_metni_formatla(h['boy_cm'])} cm)"
+            )
+            if secilecek_id is not None and h["id"] == secilecek_id:
                 secilecek_indeks = i
 
         self._seanslari_temizle()
         self.secili_hasta = None
         self.seans_baslik.config(text="Seanslar")
+        self.hasta_ozet_etiket.config(text="")
+        self.yeni_analiz_btn.pack_forget()
 
         if secilecek_indeks is not None:
             self.hasta_listbox.selection_set(secilecek_indeks)
             self.hasta_listbox.see(secilecek_indeks)
-            self._seanslari_goster(self._hastalar[secilecek_indeks])
+            self._seanslari_goster(self._gorunen_hastalar[secilecek_indeks])
         else:
+            bos_mesaj = (
+                "Aramayla eşleşen kişi bulunamadı."
+                if self._hastalar and self._arama_var.get().strip()
+                else "Seanslarını görmek için soldan bir kişi seçin."
+            )
             tk.Label(
                 self.seans_cerceve,
-                text="Seanslarını görmek için soldan bir kişi seçin.",
+                text=bos_mesaj,
                 fg=RENK_METIN_2,
                 bg=BG_KOYU,
                 font=("Segoe UI", 11),
             ).pack(anchor="w", pady=8)
 
-    def _hasta_secildi(self, event):
+    def _hasta_secildi(self, _event):
         """Secili hastanin seanslarini gosterir."""
         sec = self.hasta_listbox.curselection()
         if not sec:
             return
-        self._seanslari_goster(self._hastalar[sec[0]])
+        self._seanslari_goster(self._gorunen_hastalar[sec[0]])
+
+    def _secili_hasta_bul(self):
+        return secili_hastayi_bul(
+            self._hastalar, self._gorunen_hastalar, self.secili_hasta, self.hasta_listbox
+        )
 
     def _seanslari_temizle(self):
         for w in self.seans_cerceve.winfo_children():
@@ -158,10 +255,15 @@ class GecmisEkrani(tk.Frame):
 
     def _seanslari_goster(self, hasta):
         self.secili_hasta = hasta["id"]
+        seanslar = hasta_seanslar(hasta["id"])
         self.seans_baslik.config(text=f"Seanslar — {hasta['ad_soyad']}")
+        self.hasta_ozet_etiket.config(
+            text=f"{kisi_ozet_metni(hasta)}  ·  {len(seanslar)} kayıt"
+        )
+        if self.yeni_analiz_btn.winfo_manager() != "pack":
+            self.yeni_analiz_btn.pack(side="right")
         self._seanslari_temizle()
 
-        seanslar = hasta_seanslar(hasta["id"])
         if not seanslar:
             tk.Label(
                 self.seans_cerceve,
@@ -217,26 +319,27 @@ class GecmisEkrani(tk.Frame):
                 command=lambda sid=s["id"]: self.ekran_goster("rapor", seans_id=sid),
             ).pack(side="right", padx=4)
 
+    def _analizi_baslat(self):
+        if self.secili_hasta:
+            self.ekran_goster("canli_analiz", hasta_id=self.secili_hasta)
+
     def _seans_sil(self, seans_id, tarih):
         onay = messagebox.askyesno(
             "Raporu Sil",
-            f"{tarih} tarihli rapor ve ölçümleri kalıcı olarak silinsin mi?"
+            f"{tarih} tarihli rapor ve ölçümleri kalıcı olarak silinsin mi?",
+            parent=self,
         )
         if onay:
             hasta_id = self.secili_hasta
             seans_sil(seans_id)
             self._hastalari_yukle(secilecek_id=hasta_id)
 
-    def _kisi_sil(self):
-        sec = self.hasta_listbox.curselection()
-        if not sec:
-            messagebox.showwarning("Kişi Seçilmedi", "Lütfen silmek için listeden bir kişi seçin.")
-            return
-        hasta = self._hastalar[sec[0]]
-        onay = messagebox.askyesno(
-            "Kişiyi Sil",
-            f"'{hasta['ad_soyad']}' ve bu kişiye ait tüm rapor kayıtları kalıcı olarak silinsin mi?"
+    def _kisi_guncelle(self):
+        kisi_duzenleme_ac(
+            self,
+            self._secili_hasta_bul(),
+            on_kaydet=lambda hid: self._hastalari_yukle(secilecek_id=hid),
         )
-        if onay:
-            hasta_sil(hasta["id"])
-            self._hastalari_yukle()
+
+    def _kisi_sil(self):
+        kisi_silme_uygula(self, self._secili_hasta_bul(), on_silindi=self._hastalari_yukle)

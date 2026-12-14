@@ -93,7 +93,7 @@ def hasta_listele():
         FROM hastalar h
         LEFT JOIN seanslar s ON s.hasta_id = h.id
         GROUP BY h.id
-        ORDER BY h.ad_soyad
+        ORDER BY h.ad_soyad COLLATE NOCASE
     """)
     sonuc = cursor.fetchall()
     conn.close()
@@ -122,6 +122,21 @@ def hasta_getir(hasta_id):
     sonuc = cursor.fetchone()
     conn.close()
     return sonuc
+
+
+def hasta_guncelle(hasta_id, ad_soyad, yas, cinsiyet, boy_cm):
+    """Mevcut hastanin kisisel bilgilerini gunceller."""
+    conn = baglanti_al()
+    cursor = conn.cursor()
+    cursor.execute("""
+        UPDATE hastalar
+        SET ad_soyad = ?, yas = ?, cinsiyet = ?, boy_cm = ?
+        WHERE id = ?
+    """, (ad_soyad, yas, cinsiyet, boy_cm, hasta_id))
+    guncellendi = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return guncellendi
 
 
 def hasta_sil(hasta_id):

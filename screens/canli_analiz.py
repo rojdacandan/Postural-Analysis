@@ -105,14 +105,14 @@ class CanliAnalizEkrani(tk.Frame):
 
         self.btn_on = tk.Button(
             yon_cerceve,
-            text="Ön Görünüm",
+            text="Ön",
             font=("Segoe UI", 10, "bold"),
             fg=RENK_BEYAZ,
             bg=RENK_MAVI,
             activebackground=RENK_MAVI_KOY,
             activeforeground=RENK_BEYAZ,
             relief="flat",
-            padx=12,
+            padx=11,
             pady=4,
             cursor="hand2",
             command=lambda: self._yon_degistir("on")
@@ -121,19 +121,35 @@ class CanliAnalizEkrani(tk.Frame):
 
         self.btn_yan = tk.Button(
             yon_cerceve,
-            text="Yan Görünüm",
+            text="Yan",
             font=("Segoe UI", 10, "bold"),
             fg=RENK_METIN_2,
             bg=RENK_PASIF,
             activebackground=RENK_CIZGI,
             activeforeground=RENK_METIN,
             relief="flat",
-            padx=12,
+            padx=11,
             pady=4,
             cursor="hand2",
             command=lambda: self._yon_degistir("yan")
         )
         self.btn_yan.pack(side="left", padx=2)
+
+        self.btn_arka = tk.Button(
+            yon_cerceve,
+            text="Arka",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_METIN_2,
+            bg=RENK_PASIF,
+            activebackground=RENK_CIZGI,
+            activeforeground=RENK_METIN,
+            relief="flat",
+            padx=11,
+            pady=4,
+            cursor="hand2",
+            command=lambda: self._yon_degistir("arka")
+        )
+        self.btn_arka.pack(side="left", padx=2)
 
         # Dikey / Yatay Kamera Dondurme Butonu (dar alanlarda tam boy icin)
         self.btn_dondur = tk.Button(
@@ -224,7 +240,7 @@ class CanliAnalizEkrani(tk.Frame):
 
         self.yon_bilgi_etiket = tk.Label(
             sag_panel,
-            text="Ön Görünüm Ölçümleri (Simetri)",
+            text="Ön: Omuz, Kalça, Omurga, Baş, Diz",
             font=("Segoe UI", 9),
             fg=RENK_METIN_2,
             bg=BG_PANEL,
@@ -254,15 +270,20 @@ class CanliAnalizEkrani(tk.Frame):
 
     def _yon_degistir(self, yeni_yon):
         self.secili_yon = yeni_yon
-        if yeni_yon == "on":
-            self.btn_on.config(bg=RENK_MAVI, fg=RENK_BEYAZ)
-            self.btn_yan.config(bg=RENK_PASIF, fg=RENK_METIN_2)
-            self.yon_bilgi_etiket.config(text="Ön Görünüm Ölçümleri (Omuz/Kalça/Omurga)")
-        else:
-            self.btn_on.config(bg=RENK_PASIF, fg=RENK_METIN_2)
-            self.btn_yan.config(bg=RENK_MAVI, fg=RENK_BEYAZ)
-            self.yon_bilgi_etiket.config(text="Yan Görünüm Ölçümleri (CVA/Baş/Diz)")
+        butonlar = {
+            "on":   (self.btn_on,   "Ön: Omuz, Kalça, Omurga, Baş, Diz"),
+            "yan":  (self.btn_yan,  "Yan: CVA, Baş, Diz & Rekurvatum"),
+            "arka": (self.btn_arka, "Arka: Omuz, Kalça, Omurga, Baş, Diz"),
+        }
+        for yon_adi, (btn, aciklama) in butonlar.items():
+            if yon_adi == yeni_yon:
+                btn.config(bg=RENK_MAVI, fg=RENK_BEYAZ)
+                self.yon_bilgi_etiket.config(text=aciklama)
+            else:
+                btn.config(bg=RENK_PASIF, fg=RENK_METIN_2)
         self._metrik_gecmis.clear()
+        self.son_uyarilar = []
+        self._metrik_paneli_guncelle([])
 
     def _dondurme_degistir(self):
         self.dondurme_indeksi = (self.dondurme_indeksi + 1) % len(self.dondurme_adimlari)
@@ -417,44 +438,87 @@ class CanliAnalizEkrani(tk.Frame):
                 font=("Segoe UI", 10),
                 fg=RENK_METIN_2,
                 bg=BG_PANEL,
-            ).pack(pady=20)
-            return
+            ).pack(pady=16)
+        else:
+            for u in uyarilar:
+                kart = tk.Frame(
+                    self.metrik_kart_kapsayici, bg=BG_KART, pady=7, padx=10,
+                    highlightbackground=RENK_CIZGI, highlightthickness=1
+                )
+                kart.pack(fill="x", pady=4)
 
-        for u in uyarilar:
-            kart = tk.Frame(
+                # Ust satir: Ad ve ikon
+                ust_satir = tk.Frame(kart, bg=BG_KART)
+                ust_satir.pack(fill="x")
+
+                tk.Label(
+                    ust_satir,
+                    text=u["tam_ad"],
+                    font=("Segoe UI", 10, "bold"),
+                    fg=RENK_METIN,
+                    bg=BG_KART,
+                ).pack(side="left")
+
+                tk.Label(
+                    ust_satir,
+                    text=f"{u['ikon']} {u['etiket']}",
+                    font=("Segoe UI", 9, "bold"),
+                    fg=u["renk"],
+                    bg=BG_KART,
+                ).pack(side="right")
+
+                # Deger ve kisa yorum
+                deger_metin = f"{u['deger']} {u['birim']}  —  {u['kisa']}"
+                tk.Label(
+                    kart,
+                    text=deger_metin,
+                    font=("Segoe UI", 9),
+                    fg=RENK_METIN_2,
+                    bg=BG_KART,
+                ).pack(anchor="w", pady=(2, 0))
+
+        # Her gorunum icin kamera disi uzman gozlemi hatirlatma kutusu
+        gozlem_metinleri = {
+            "on": (
+                "Uzman Gözlemi (Ön Plan)",
+                "• Göğüs kafesi deformitesi (pektus vb.)\n"
+                "• Bacak boyu eşitsizliği (SIAS ölçümü)\n"
+                "• Ayak deformitesi (hallux, pes planus)"
+            ),
+            "yan": (
+                "Uzman Gözlemi (Yan Plan)",
+                "• Torakal kifoz & lomber lordoz eğriliği\n"
+                "• Pelvik tilt (anterior / posterior)\n"
+                "• Ayak longitudinal arkı (pes planus/kavus)"
+            ),
+            "arka": (
+                "Uzman Gözlemi (Arka Plan)",
+                "• Skapula (kürek kemiği) simetrisi\n"
+                "• Gluteal kıvrım seviyesi\n"
+                "• Kalkaneus (topuk) valgus/varus"
+            ),
+        }
+        baslik_g, icerik_g = gozlem_metinleri.get(self.secili_yon, (None, None))
+        if baslik_g:
+            not_kart = tk.Frame(
                 self.metrik_kart_kapsayici, bg=BG_KART, pady=7, padx=10,
                 highlightbackground=RENK_CIZGI, highlightthickness=1
             )
-            kart.pack(fill="x", pady=4)
-
-            # Ust satir: Ad ve ikon
-            ust_satir = tk.Frame(kart, bg=BG_KART)
-            ust_satir.pack(fill="x")
-
+            not_kart.pack(fill="x", pady=(8, 4))
             tk.Label(
-                ust_satir,
-                text=u["tam_ad"],
-                font=("Segoe UI", 10, "bold"),
-                fg=RENK_METIN,
-                bg=BG_KART,
-            ).pack(side="left")
-
-            tk.Label(
-                ust_satir,
-                text=f"{u['ikon']} {u['etiket']}",
+                not_kart,
+                text=baslik_g,
                 font=("Segoe UI", 9, "bold"),
-                fg=u["renk"],
+                fg=RENK_MAVI,
                 bg=BG_KART,
-            ).pack(side="right")
-
-            # Deger ve kisa yorum
-            deger_metin = f"{u['deger']} {u['birim']}  —  {u['kisa']}"
+            ).pack(anchor="w")
             tk.Label(
-                kart,
-                text=deger_metin,
-                font=("Segoe UI", 9),
+                not_kart,
+                text=icerik_g + "\n(Bulguları Uzman Notu'na ekleyin)",
+                font=("Segoe UI", 8),
                 fg=RENK_METIN_2,
                 bg=BG_KART,
+                justify="left",
             ).pack(anchor="w", pady=(2, 0))
 
     def _raporu_kaydet(self):
@@ -507,7 +571,7 @@ class CanliAnalizEkrani(tk.Frame):
 
     def _geri_don(self):
         self._durdur()
-        self.ekran_goster("ana")
+        self.ekran_goster("ana", hasta_id=self.hasta_id)
 
     def _on_destroy(self, event):
         if event.widget == self:

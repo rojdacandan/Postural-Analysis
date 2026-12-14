@@ -135,6 +135,68 @@ ESIKLER = {
         },
         "tam_ad": "Omurga Lateral Sapması",
     },
+
+    "bas_yana_egim": {
+        "birim": "derece",
+        "yon": "asagi_iyi",
+        "sinirlar": {
+            "iyi":  2.0,
+            "orta": 4.0,
+        },
+        "yorumlar": {
+            "iyi":    "Baş sağa-sola dengeli (eğim yok).",
+            "orta":   "Hafif baş yana eğimi mevcut.",
+            "kritik": "Belirgin baş yana eğimi — değerlendirme gerekli.",
+        },
+        "kisa": {
+            "iyi":    "Dengeli",
+            "orta":   "Hafif eğim",
+            "kritik": "Belirgin eğim",
+        },
+        "tam_ad": "Baş Yana Eğimi",
+    },
+
+    "on_diz_acisi": {
+        "birim": "derece",
+        "yon": "aralik",
+        "sinirlar": {
+            "iyi_min":  170.0,
+            "iyi_max":  180.0,
+            "orta_min": 164.0,
+            "orta_max": 170.0,
+        },
+        "yorumlar": {
+            "iyi":    "Önden diz hizalaması normal aralıkta.",
+            "orta":   "Hafif diz hiza sapması (varus/valgus şüphesi).",
+            "kritik": "Belirgin diz hiza sapması — değerlendirme gerekli.",
+        },
+        "kisa": {
+            "iyi":    "Normal",
+            "orta":   "Hafif sapma",
+            "kritik": "Belirgin sapma",
+        },
+        "tam_ad": "Ön Diz Hizası",
+    },
+
+    "diz_rekurvatum": {
+        "birim": "derece",
+        "yon": "asagi_iyi",
+        "sinirlar": {
+            "iyi":  10.1,   # <= 10 derece normal (Agir s.192)
+            "orta": 15.0,
+        },
+        "yorumlar": {
+            "iyi":    "Diz hiperekstansiyonu normal sınırda (≤ 10°).",
+            "orta":   "Hafif genu rekurvatum (10–15°) gözlemleniyor.",
+            "kritik": "Belirgin genu rekurvatum (> 15°) — dikkat!",
+        },
+        "kisa": {
+            "iyi":    "Normal",
+            "orta":   "Hafif rekurvatum",
+            "kritik": "Belirgin rekurvatum",
+        },
+        "tam_ad": "Diz Hiperekstansiyonu",
+    },
 }
 
 

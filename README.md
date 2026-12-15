@@ -29,12 +29,14 @@ Postür Analizi/
 │   └── alert_system.py      # Eşik tablosu ve uyarı mantığı
 ├── database/
 │   └── db_manager.py        # SQLite CRUD işlemleri
-└── screens/
-    ├── ana_ekran.py         # Ana ekran
-    ├── kisi_yonetimi.py     # Ortak kişi formu, arama ve güncelleme penceresi
-    ├── canli_analiz.py      # Canlı analiz ekranı
-    ├── rapor_ekrani.py      # Seans raporu ekranı
-    └── gecmis_ekrani.py     # Geçmiş seanslar ekranı
+├── screens/
+│   ├── ana_ekran.py         # Ana ekran
+│   ├── kisi_yonetimi.py     # Ortak kişi formu, arama ve güncelleme penceresi
+│   ├── canli_analiz.py      # Canlı analiz ekranı
+│   ├── rapor_ekrani.py      # Seans raporu ekranı
+│   └── gecmis_ekrani.py     # Geçmiş seanslar ekranı
+└── utils/
+    └── ui_helpers.py        # Kaydırılabilir arayüz yardımcıları
 ```
 
 ## Ölçülen Metrikler
@@ -69,8 +71,8 @@ Postür Analizi/
 **Postural Analysis System** is a Windows/Python desktop prototype built with **OpenCV**, **MediaPipe Pose**, and **Tkinter** to evaluate basic frontal and lateral posture metrics from a single 2D webcam stream and log sessions locally in SQLite.
 
 ### Current Working Features
-- Live webcam feed rendered inside the Tkinter UI with MediaPipe skeleton & plumb-line overlay, `4:3` / `16:9` aspect toggle, and `90°` vertical camera rotation (`screens/canli_analiz.py`).
-- View separation (`yon="on"` / `yon="arka"` for shoulder, hip, and lateral spine alignment; `yon="yan"` for CVA, forward head shift, and knee angle) with automatic camera-facing left/right side selection.
+- Live webcam feed rendered inside the Tkinter UI with MediaPipe skeleton & plumb-line overlay, `4:3` / `16:9` aspect toggle, `90°` vertical camera rotation, and combined single-session capture across front, side, and posterior views (`screens/canli_analiz.py`).
+- View separation (`yon="on"` / `yon="arka"` for shoulder, hip, head tilt, lateral spine, and frontal knee alignment; `yon="yan"` for CVA, forward head shift, knee flexion, and recurvatum) with automatic camera-facing left/right side selection.
 - Height-based pixel-to-cm calibration using shoulder-to-hip torso length (~29% of body height) and camera height perspective adjustment.
 - Threshold evaluation (`core/alert_system.py`) and local SQLite session storage (`database/db_manager.py`; excluded from Git via `.gitignore`).
 - Reproducible camera-free test script with 5 synthetic coordinate scenarios (`python test_sentetik_senaryolar.py`).

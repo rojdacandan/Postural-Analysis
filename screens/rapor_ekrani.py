@@ -7,11 +7,14 @@ from tkinter import messagebox
 from assets.styles import (
     BG_KOYU, BG_KART, BG_PANEL, RENK_METIN, RENK_METIN_2,
     RENK_MAVI, RENK_MAVI_KOY, RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_KIRMIZI,
-    UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER
+    UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER,
+    YON_ADLARI, yon_sirala, yon_listesi_metni
 )
+from core.alert_system import ESIKLER
 from database.db_manager import (
     seans_getir, seans_olcumler, seans_guncelle, hasta_getir, seans_sil
 )
+from utils.ui_helpers import kaydirilabilir_cerceve_olustur
 
 
 class RaporEkrani(tk.Frame):
@@ -75,9 +78,9 @@ class RaporEkrani(tk.Frame):
             command=self._raporu_sil,
         ).pack(side="right", padx=16)
 
-        # Icerik
+        # Icerik (alt kisim once side='bottom' ile sabitlenir, olcumler ortada esnek kayar)
         icerik = tk.Frame(self, bg=BG_KOYU)
-        icerik.pack(fill="both", expand=True, padx=32, pady=20)
+        icerik.pack(fill="both", expand=True, padx=32, pady=18)
 
         self.bilgi_etiket = tk.Label(
             icerik,
@@ -86,26 +89,14 @@ class RaporEkrani(tk.Frame):
             fg=RENK_MAVI,
             bg=BG_KOYU,
         )
-        self.bilgi_etiket.pack(anchor="w", pady=(0, 12))
+        self.bilgi_etiket.pack(side="top", anchor="w", pady=(0, 10))
 
-        # Olcum listesi
+        # Uzman notu alani (altta sabit)
+        not_alani = tk.Frame(icerik, bg=BG_KOYU)
+        not_alani.pack(side="bottom", fill="x", pady=(12, 0))
+
         tk.Label(
-            icerik,
-            text="Ölçüm Sonuçları",
-            font=("Segoe UI", 13, "bold"),
-            fg=RENK_METIN,
-            bg=BG_KOYU,
-        ).pack(anchor="w", pady=(0, 8))
-
-        self.olcum_cerceve = tk.Frame(
-            icerik, bg=BG_KART, padx=12, pady=10,
-            highlightbackground=RENK_CIZGI, highlightthickness=1
-        )
-        self.olcum_cerceve.pack(fill="x", pady=(0, 20))
-
-        # Uzman notu
-        tk.Label(
-            icerik,
+            not_alani,
             text="Uzman Notu",
             font=("Segoe UI", 12, "bold"),
             fg=RENK_METIN,
@@ -113,8 +104,8 @@ class RaporEkrani(tk.Frame):
         ).pack(anchor="w", pady=(0, 4))
 
         self.uzman_notu = tk.Text(
-            icerik,
-            height=5,
+            not_alani,
+            height=4,
             font=("Segoe UI", 11),
             fg=RENK_METIN,
             bg=BG_KART,
@@ -123,12 +114,12 @@ class RaporEkrani(tk.Frame):
             highlightthickness=1,
             highlightbackground=RENK_CIZGI,
             padx=12,
-            pady=10,
+            pady=8,
         )
         self.uzman_notu.pack(fill="x")
 
         tk.Button(
-            icerik,
+            not_alani,
             text="💾  Kaydet",
             font=("Segoe UI", 12, "bold"),
             fg=RENK_BEYAZ,
@@ -137,39 +128,97 @@ class RaporEkrani(tk.Frame):
             activeforeground=RENK_BEYAZ,
             relief="flat",
             padx=20,
-            pady=10,
+            pady=9,
             cursor="hand2",
             command=self._kaydet,
-        ).pack(anchor="e", pady=14)
+        ).pack(anchor="e", pady=(10, 0))
+
+        # Olcum listesi (gorunumlere gore gruplu ve kaydirilabilir)
+        tk.Label(
+            icerik,
+            text="Ölçüm Sonuçları",
+            font=("Segoe UI", 13, "bold"),
+            fg=RENK_METIN,
+            bg=BG_KOYU,
+        ).pack(side="top", anchor="w", pady=(0, 6))
+
+        olcum_dis = tk.Frame(
+            icerik, bg=BG_KART,
+            highlightbackground=RENK_CIZGI, highlightthickness=1
+        )
+        olcum_dis.pack(fill="both", expand=True)
+
+        olcum_scroll, self.olcum_cerceve = kaydirilabilir_cerceve_olustur(
+            olcum_dis, bg=BG_KART
+        )
+        olcum_scroll.pack(fill="both", expand=True, padx=10, pady=8)
 
     def _verileri_yukle(self):
-        """Veritabanindan seans verilerini ceker ve gosterir."""
+        """Veritabanindan seans verilerini ceker ve gorunum bazli gruplayarak gosterir."""
         olcumler = seans_olcumler(self.seans_id)
+        gruplar = {}
         for o in olcumler:
-            sev = o["uyari_seviyesi"]
-            renk = UYARI_RENKLER.get(sev, RENK_METIN)
-            ikon = UYARI_IKONLAR.get(sev, "•")
-            etiket = UYARI_ETIKETLER.get(sev, sev.upper())
+            gruplar.setdefault(o["yon"], []).append(o)
 
-            satir = tk.Frame(self.olcum_cerceve, bg=BG_KART)
-            satir.pack(fill="x", pady=3)
-
+        sirali_yonler = yon_sirala(gruplar.keys())
+        if not sirali_yonler:
             tk.Label(
-                satir,
-                text=f"{o['yon'].upper():4}  |  {o['metrik']:15}  |  {o['deger']:7.2f} {o['birim']}",
-                font=("Consolas", 11),
-                fg=RENK_METIN,
+                self.olcum_cerceve,
+                text="Bu seansa ait ölçüm kaydı bulunamadı.",
+                font=("Segoe UI", 11),
+                fg=RENK_METIN_2,
                 bg=BG_KART,
-                anchor="w",
-            ).pack(side="left")
+            ).pack(anchor="w", pady=8)
+        else:
+            for idx, yon_adi in enumerate(sirali_yonler):
+                yon_baslik = f"{YON_ADLARI.get(yon_adi, yon_adi.upper())} Görünüm"
+                baslik_kutu = tk.Frame(self.olcum_cerceve, bg=BG_PANEL, padx=8, pady=4)
+                baslik_kutu.pack(fill="x", pady=(0 if idx == 0 else 10, 4))
 
-            tk.Label(
-                satir,
-                text=f"{ikon} {etiket}",
-                font=("Segoe UI", 10, "bold"),
-                fg=renk,
-                bg=BG_KART,
-            ).pack(side="right", padx=6)
+                tk.Label(
+                    baslik_kutu,
+                    text=yon_baslik,
+                    font=("Segoe UI", 10, "bold"),
+                    fg=RENK_MAVI,
+                    bg=BG_PANEL,
+                ).pack(anchor="w")
+
+                for o in gruplar[yon_adi]:
+                    sev = o["uyari_seviyesi"]
+                    renk = UYARI_RENKLER.get(sev, RENK_METIN)
+                    ikon = UYARI_IKONLAR.get(sev, "•")
+                    etiket = UYARI_ETIKETLER.get(sev, sev.upper())
+                    tam_ad = ESIKLER.get(o["metrik"], {}).get("tam_ad", o["metrik"])
+
+                    satir = tk.Frame(self.olcum_cerceve, bg=BG_KART)
+                    satir.pack(fill="x", padx=6, pady=3)
+
+                    tk.Label(
+                        satir,
+                        text=tam_ad,
+                        font=("Segoe UI", 10, "bold"),
+                        fg=RENK_METIN,
+                        bg=BG_KART,
+                        width=24,
+                        anchor="w",
+                    ).pack(side="left")
+
+                    tk.Label(
+                        satir,
+                        text=f"{o['deger']:7.2f} {o['birim']}",
+                        font=("Consolas", 10),
+                        fg=RENK_METIN_2,
+                        bg=BG_KART,
+                        anchor="w",
+                    ).pack(side="left", padx=(8, 0))
+
+                    tk.Label(
+                        satir,
+                        text=f"{ikon} {etiket}",
+                        font=("Segoe UI", 10, "bold"),
+                        fg=renk,
+                        bg=BG_KART,
+                    ).pack(side="right", padx=6)
 
         seans = seans_getir(self.seans_id)
         if seans:
@@ -179,7 +228,10 @@ class RaporEkrani(tk.Frame):
                 hasta_bilgi = f"{h['ad_soyad']} ({boy_metni})"
             else:
                 hasta_bilgi = "Bilinmeyen Kişi"
-            self.bilgi_etiket.config(text=f"Kişi: {hasta_bilgi}   |   Tarih: {seans['tarih']}")
+            yon_ek = f"   |   Görünümler: {yon_listesi_metni(sirali_yonler)}" if sirali_yonler else ""
+            self.bilgi_etiket.config(
+                text=f"Kişi: {hasta_bilgi}   |   Tarih: {seans['tarih']}{yon_ek}"
+            )
             if seans["uzman_notu"]:
                 self.uzman_notu.insert("1.0", seans["uzman_notu"])
 

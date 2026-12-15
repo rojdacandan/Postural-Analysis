@@ -38,6 +38,27 @@ UYARI_ETIKETLER = {
     "kritik": "KRİTİK",
 }
 
+# ── Gorunum (Plan) Sabitleri ─────────────────────────
+YON_SIRASI = ("on", "yan", "arka")
+YON_ADLARI = {
+    "on":   "Ön",
+    "yan":  "Yan",
+    "arka": "Arka",
+}
+
+
+def yon_sirala(yonler):
+    """Gorunum anahtarlarini klinik sirayla (on, yan, arka) doner."""
+    benzersiz = {y.strip().lower() for y in yonler if y and y.strip()}
+    sirali = [y for y in YON_SIRASI if y in benzersiz]
+    ekstra = sorted(y for y in benzersiz if y not in YON_SIRASI)
+    return sirali + ekstra
+
+
+def yon_listesi_metni(yonler):
+    """Gorunum anahtarlarini okunur Turkce metne cevirir (or. 'Ön, Arka')."""
+    return ", ".join(YON_ADLARI.get(y, y.upper()) for y in yon_sirala(yonler))
+
 # ── Fontlar ──────────────────────────────────────────
 FONT_BASLIK       = ("Segoe UI", 22, "bold")
 FONT_ALT_BASLIK   = ("Segoe UI", 14, "bold")

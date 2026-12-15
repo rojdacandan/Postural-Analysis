@@ -11,7 +11,8 @@ from assets.styles import (
     BG_KOYU, RENK_METIN, RENK_METIN_2, BG_KART, BG_PANEL,
     RENK_MAVI, RENK_MAVI_KOY, RENK_VURGU, RENK_VURGU_KOY,
     RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_YESIL, RENK_TURUNCU, RENK_KIRMIZI,
-    UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER
+    UYARI_RENKLER, UYARI_IKONLAR, UYARI_ETIKETLER,
+    YON_SIRASI, YON_ADLARI, yon_sirala, yon_listesi_metni
 )
 from core.pose_detector import PoseAlgilayici
 from core.angle_calculator import tum_metrikleri_hesapla
@@ -19,6 +20,7 @@ from core.alert_system import tum_uyarilari_al
 from database.db_manager import (
     hasta_getir, hasta_listele, seans_ekle, olcum_ekle, hasta_ekle
 )
+from utils.ui_helpers import kaydirilabilir_cerceve_olustur
 
 
 class CanliAnalizEkrani(tk.Frame):
@@ -49,6 +51,8 @@ class CanliAnalizEkrani(tk.Frame):
         self.genis_aci_4_3 = True   # 4:3 mod bircok Logitech kamerada ust-alt kirpmayi kaldirir
         self._metrik_gecmis = {}    # Anlik titremeyi yumusatmak icin son 5 olcum
         self.son_uyarilar = []
+        self.alinan_olcumler = {}   # Tek seansta birlestirilecek gorunum olcumleri ('on', 'yan', 'arka')
+        self.seans_rozetleri = {}
         self._calisiyor = False
         self.cap = None
         self.algilayici = None
@@ -224,7 +228,7 @@ class CanliAnalizEkrani(tk.Frame):
 
         # Sag: Canli Metrik Paneli
         sag_panel = tk.Frame(
-            govde, bg=BG_PANEL, width=320,
+            govde, bg=BG_PANEL, width=340,
             highlightbackground=RENK_CIZGI, highlightthickness=1
         )
         sag_panel.pack(side="right", fill="y", padx=(16, 0))
@@ -236,7 +240,7 @@ class CanliAnalizEkrani(tk.Frame):
             font=("Segoe UI", 12, "bold"),
             fg=RENK_METIN,
             bg=BG_PANEL,
-        ).pack(pady=(16, 4))
+        ).pack(pady=(12, 2))
 
         self.yon_bilgi_etiket = tk.Label(
             sag_panel,
@@ -245,16 +249,12 @@ class CanliAnalizEkrani(tk.Frame):
             fg=RENK_METIN_2,
             bg=BG_PANEL,
         )
-        self.yon_bilgi_etiket.pack(pady=(0, 12))
+        self.yon_bilgi_etiket.pack(pady=(0, 8))
 
-        # Metriklerin listelenecegi kaydirilabilir/esnek cerceve
-        self.metrik_kart_kapsayici = tk.Frame(sag_panel, bg=BG_PANEL)
-        self.metrik_kart_kapsayici.pack(fill="both", expand=True, padx=12)
-
-        # Rapor Kaydet Butonu
-        rapor_btn = tk.Button(
+        # Alt kontroller (altta sabit kalmasi icin orta alandan once side='bottom' ile yerlestirilir)
+        self.rapor_btn = tk.Button(
             sag_panel,
-            text="💾  Ölçümü Raporla & Kaydet",
+            text="💾  Seansı Raporla & Kaydet",
             font=("Segoe UI", 11, "bold"),
             fg=RENK_BEYAZ,
             bg=RENK_MAVI,
@@ -262,11 +262,88 @@ class CanliAnalizEkrani(tk.Frame):
             activeforeground=RENK_BEYAZ,
             relief="flat",
             padx=12,
-            pady=10,
+            pady=9,
             cursor="hand2",
             command=self._raporu_kaydet,
         )
-        rapor_btn.pack(pady=16, padx=12, fill="x")
+        self.rapor_btn.pack(side="bottom", pady=(4, 12), padx=12, fill="x")
+
+        seans_kart = tk.Frame(
+            sag_panel,
+            bg=BG_KART,
+            padx=8,
+            pady=6,
+            highlightbackground=RENK_CIZGI,
+            highlightthickness=1,
+        )
+        seans_kart.pack(side="bottom", fill="x", padx=12, pady=(4, 4))
+
+        seans_ust = tk.Frame(seans_kart, bg=BG_KART)
+        seans_ust.pack(fill="x", pady=(0, 4))
+
+        tk.Label(
+            seans_ust,
+            text="Bu Seansa Eklenenler",
+            font=("Segoe UI", 8, "bold"),
+            fg=RENK_METIN_2,
+            bg=BG_KART,
+        ).pack(side="left")
+
+        tk.Button(
+            seans_ust,
+            text="Temizle",
+            font=("Segoe UI", 8, "bold"),
+            fg=RENK_KIRMIZI,
+            bg=BG_KART,
+            activebackground="#FEE2E2",
+            activeforeground=RENK_KIRMIZI,
+            relief="flat",
+            padx=4,
+            cursor="hand2",
+            command=self._seans_temizle,
+        ).pack(side="right")
+
+        rozet_satir = tk.Frame(seans_kart, bg=BG_KART)
+        rozet_satir.pack(fill="x")
+        for yon_adi in YON_SIRASI:
+            rozet = tk.Button(
+                rozet_satir,
+                text=f"• {YON_ADLARI[yon_adi]}",
+                font=("Segoe UI", 9, "bold"),
+                fg=RENK_METIN_2,
+                bg=BG_PANEL,
+                activebackground=RENK_PASIF,
+                activeforeground=RENK_METIN,
+                relief="flat",
+                pady=3,
+                cursor="hand2",
+                command=lambda y=yon_adi: self._yon_degistir(y),
+            )
+            rozet.pack(side="left", fill="x", expand=True, padx=2)
+            self.seans_rozetleri[yon_adi] = rozet
+
+        self.yakala_btn = tk.Button(
+            sag_panel,
+            text="📸  Ön Görünümü Seansa Ekle",
+            font=("Segoe UI", 10, "bold"),
+            fg=RENK_BEYAZ,
+            bg=RENK_VURGU,
+            activebackground=RENK_VURGU_KOY,
+            activeforeground=RENK_BEYAZ,
+            relief="flat",
+            padx=10,
+            pady=7,
+            cursor="hand2",
+            command=self._gorunumu_seansa_ekle,
+        )
+        self.yakala_btn.pack(side="bottom", padx=12, pady=(6, 2), fill="x")
+
+        # Metriklerin listelenecegi kaydirilabilir orta cerceve
+        liste_kapsayici, self.metrik_kart_kapsayici = kaydirilabilir_cerceve_olustur(
+            sag_panel, bg=BG_PANEL
+        )
+        liste_kapsayici.pack(fill="both", expand=True, padx=8)
+        self._seans_durumunu_guncelle()
 
     def _yon_degistir(self, yeni_yon):
         self.secili_yon = yeni_yon
@@ -284,6 +361,7 @@ class CanliAnalizEkrani(tk.Frame):
         self._metrik_gecmis.clear()
         self.son_uyarilar = []
         self._metrik_paneli_guncelle([])
+        self._seans_durumunu_guncelle()
 
     def _dondurme_degistir(self):
         self.dondurme_indeksi = (self.dondurme_indeksi + 1) % len(self.dondurme_adimlari)
@@ -442,10 +520,10 @@ class CanliAnalizEkrani(tk.Frame):
         else:
             for u in uyarilar:
                 kart = tk.Frame(
-                    self.metrik_kart_kapsayici, bg=BG_KART, pady=7, padx=10,
+                    self.metrik_kart_kapsayici, bg=BG_KART, pady=5, padx=9,
                     highlightbackground=RENK_CIZGI, highlightthickness=1
                 )
-                kart.pack(fill="x", pady=4)
+                kart.pack(fill="x", pady=3)
 
                 # Ust satir: Ad ve ikon
                 ust_satir = tk.Frame(kart, bg=BG_KART)
@@ -521,13 +599,82 @@ class CanliAnalizEkrani(tk.Frame):
                 justify="left",
             ).pack(anchor="w", pady=(2, 0))
 
-    def _raporu_kaydet(self):
+    def _seans_durumunu_guncelle(self):
+        """Seansa alinan gorunum rozetlerini ve yakala butonunu gunceller."""
+        secili_ad = YON_ADLARI.get(self.secili_yon, self.secili_yon.upper())
+        if self.secili_yon in self.alinan_olcumler:
+            self.yakala_btn.config(text=f"↻  {secili_ad} Görünümünü Güncelle")
+        else:
+            self.yakala_btn.config(text=f"📸  {secili_ad} Görünümü Seansa Ekle")
+
+        for yon_adi, rozet in self.seans_rozetleri.items():
+            etiket = YON_ADLARI.get(yon_adi, yon_adi.upper())
+            if yon_adi in self.alinan_olcumler:
+                rozet.config(
+                    text=f"✓ {etiket}",
+                    fg="#166534",
+                    bg="#DCFCE7",
+                    activebackground="#BBF7D0",
+                    activeforeground="#166534",
+                )
+            else:
+                rozet.config(
+                    text=f"• {etiket}",
+                    fg=RENK_METIN_2,
+                    bg=BG_PANEL,
+                    activebackground=RENK_PASIF,
+                    activeforeground=RENK_METIN,
+                )
+
+    def _gorunumu_seansa_ekle(self):
         if not self.son_uyarilar:
             messagebox.showwarning(
                 "Uyarı",
                 "Henüz geçerli bir ölçüm alınamadı.\n"
-                "Lütfen vücudunuz tam görünecek şekilde sabit durun."
+                "Lütfen vücudunuz tam görünecek şekilde sabit durun.",
+                parent=self,
             )
+            return
+        self.alinan_olcumler[self.secili_yon] = [dict(u) for u in self.son_uyarilar]
+        self._seans_durumunu_guncelle()
+
+    def _seans_temizle(self):
+        self.alinan_olcumler.clear()
+        self._seans_durumunu_guncelle()
+
+    def _kaydedilecek_olcumleri_hazirla(self):
+        """Seans kaydina dahil edilecek gorunum olcumlerini hazirlar."""
+        if not self.alinan_olcumler:
+            if not self.son_uyarilar:
+                messagebox.showwarning(
+                    "Uyarı",
+                    "Henüz geçerli bir ölçüm alınamadı.\n"
+                    "Lütfen vücudunuz tam görünecek şekilde sabit durun.",
+                    parent=self,
+                )
+                return None
+            return {self.secili_yon: [dict(u) for u in self.son_uyarilar]}
+
+        kaydedilecek = {yon: list(olcumler) for yon, olcumler in self.alinan_olcumler.items()}
+        if self.secili_yon not in kaydedilecek and self.son_uyarilar:
+            eklenen_metin = yon_listesi_metni(kaydedilecek.keys())
+            mevcut_ad = YON_ADLARI.get(self.secili_yon, self.secili_yon.upper())
+            cevap = messagebox.askyesnocancel(
+                "Ekrandaki Ölçümü Ekle",
+                f"Şu an ekrandaki {mevcut_ad} ölçümü henüz listeye eklenmedi.\n\n"
+                f"• Evet: {mevcut_ad} ölçümünü de seansa dahil et ({eklenen_metin} + {mevcut_ad})\n"
+                f"• Hayır: Yalnızca eklenenleri ({eklenen_metin}) kaydet",
+                parent=self,
+            )
+            if cevap is None:
+                return None
+            if cevap:
+                kaydedilecek[self.secili_yon] = [dict(u) for u in self.son_uyarilar]
+        return kaydedilecek
+
+    def _raporu_kaydet(self):
+        kaydedilecek = self._kaydedilecek_olcumleri_hazirla()
+        if not kaydedilecek:
             return
 
         # Hasta ID yoksa varsayilan bir hasta bul veya olustur
@@ -538,19 +685,26 @@ class CanliAnalizEkrani(tk.Frame):
             else:
                 self.hasta_id = hasta_ekle("Genel Hasta", 30, "Belirtilmedi", 170.0)
 
-        # Yeni seans olustur
-        seans_id = seans_ekle(self.hasta_id)
-        for u in self.son_uyarilar:
-            olcum_ekle(
-                seans_id=seans_id,
-                yon=self.secili_yon,
-                metrik=u["metrik"],
-                deger=u["deger"],
-                birim=u["birim"],
-                uyari_seviyesi=u["seviye"]
-            )
+        # Tek yeni seans olustur ve yakalanan tum gorunumleri bu seansa kaydet
+        seans_id = seans_ekle(self.hasta_id, kamera_yukseklik_cm=self.kamera_yukseklik_cm)
+        sirali_yonler = yon_sirala(kaydedilecek.keys())
+        for yon_adi in sirali_yonler:
+            for u in kaydedilecek[yon_adi]:
+                olcum_ekle(
+                    seans_id=seans_id,
+                    yon=yon_adi,
+                    metrik=u["metrik"],
+                    deger=u["deger"],
+                    birim=u["birim"],
+                    uyari_seviyesi=u["seviye"]
+                )
 
-        messagebox.showinfo("Başarılı", "Ölçüm başarıyla kaydedildi! Rapor ekranına geçiliyor.")
+        ozet = yon_listesi_metni(sirali_yonler)
+        messagebox.showinfo(
+            "Başarılı",
+            f"{ozet} ölçümleri tek seansta kaydedildi! Rapor ekranına geçiliyor.",
+            parent=self,
+        )
         self._durdur()
         self.ekran_goster("rapor", seans_id=seans_id)
 

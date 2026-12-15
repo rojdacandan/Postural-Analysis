@@ -186,13 +186,16 @@ def seans_guncelle(seans_id, uzman_notu="", tedavi_bilgisi=""):
 
 
 def hasta_seanslar(hasta_id):
-    """Hastanin tum seanslarini tarih sirasıyla listeler."""
+    """Hastanin tum seanslarini olcum gorunumleriyle birlikte tarih sirasinda listeler."""
     conn = baglanti_al()
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT * FROM seanslar
-        WHERE hasta_id = ?
-        ORDER BY tarih DESC
+        SELECT s.*, GROUP_CONCAT(DISTINCT o.yon) AS yonler
+        FROM seanslar s
+        LEFT JOIN olcumler o ON o.seans_id = s.id
+        WHERE s.hasta_id = ?
+        GROUP BY s.id
+        ORDER BY s.tarih DESC, s.id DESC
     """, (hasta_id,))
     sonuc = cursor.fetchall()
     conn.close()

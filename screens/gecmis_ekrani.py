@@ -7,9 +7,11 @@ import tkinter as tk
 from tkinter import messagebox
 from assets.styles import (
     BG_KOYU, BG_KART, BG_PANEL, RENK_METIN, RENK_METIN_2,
-    RENK_MAVI, RENK_MAVI_KOY, RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_KIRMIZI
+    RENK_MAVI, RENK_MAVI_KOY, RENK_PASIF, RENK_CIZGI, RENK_BEYAZ, RENK_KIRMIZI,
+    yon_listesi_metni
 )
 from database.db_manager import hasta_listele, hasta_seanslar, seans_sil
+from utils.ui_helpers import kaydirilabilir_cerceve_olustur
 from screens.kisi_yonetimi import (
     arama_cubugu_olustur,
     boy_metni_formatla,
@@ -183,8 +185,8 @@ class GecmisEkrani(tk.Frame):
             command=self._analizi_baslat,
         )
 
-        self.seans_cerceve = tk.Frame(sag, bg=BG_KOYU)
-        self.seans_cerceve.pack(fill="both", expand=True)
+        seans_scroll, self.seans_cerceve = kaydirilabilir_cerceve_olustur(sag, bg=BG_KOYU)
+        seans_scroll.pack(fill="both", expand=True)
 
     def _filtre_kilidi_ayarla(self, durum):
         self._filtre_guncelleniyor = durum
@@ -281,9 +283,13 @@ class GecmisEkrani(tk.Frame):
             )
             satir.pack(fill="x", pady=4)
 
+            ham_yonler = s["yonler"].split(",") if "yonler" in s.keys() and s["yonler"] else []
+            yon_metni = yon_listesi_metni(ham_yonler)
+            baslik_metni = f"  📅 {s['tarih']}   ·   {yon_metni}" if yon_metni else f"  📅 {s['tarih']}"
+
             tk.Label(
                 satir,
-                text=f"  📅 {s['tarih']}",
+                text=baslik_metni,
                 font=("Segoe UI", 11),
                 fg=RENK_METIN,
                 bg=BG_KART,
